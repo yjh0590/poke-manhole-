@@ -105,7 +105,7 @@ function card(entry) {
     : '<img class="cover" src="' + lidImage(entry) + '" alt="" loading="lazy">';
   return '<button class="card' + (saved ? ' complete' : '') + '" type="button" data-entry="' + entry.id + '">' +
     '<span class="card-id">' + entry.number + '</span><span class="card-art">' + art + '</span>' +
-    '<span class="card-body"><strong>' + escapeHtml(pokemonList(entry)) + '</strong><small>' + escapeHtml(location) + '</small></span>' +
+    '<span class="card-body"><strong>' + escapeHtml(entry.place) + '</strong><small>' + escapeHtml(location) + '</small><small>' + escapeHtml(pokemonList(entry)) + '</small></span>' +
     (saved ? '<span class="ball" role="img" aria-label="수집 완료"></span>' : entry.planned ? '<span class="planned">설치 예정</span>' : '<span></span>') +
     '</button>';
 }
@@ -205,7 +205,7 @@ function showEntry(entry) {
   const record = collection.get(entry.id);
   const city = escapeHtml(entry.city);
   const region = regionByKey.get(entry.region);
-  showDialog('<div class="dialog-body">' + dialogHeading(city + ' 맨홀', region.name + ' ' + entry.number) +
+  showDialog('<div class="dialog-body">' + dialogHeading(escapeHtml(entry.place), region.name + ' ' + city + ' ' + entry.number) +
     (record ? '<img class="dialog-photo" src="' + photoUrls.get(entry.id) + '" alt="내가 등록한 ' + city + ' 맨홀 사진">'
       : '<img class="dialog-photo dialog-design" src="' + lidImage(entry) + '" alt="' + city + ' 맨홀 공식 디자인">') +
     '<dl class="detail-meta"><div><dt>설치 장소</dt><dd><strong>' + escapeHtml(entry.place) + '</strong><br>' +
