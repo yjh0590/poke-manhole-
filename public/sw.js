@@ -3,16 +3,16 @@ import { dex } from './dex-data.js';
 
 const scope = new URL(self.registration.scope);
 const cachePrefix = 'poke-route:' + scope.pathname + ':';
-const cacheName = cachePrefix + 'v16';
+const cacheName = cachePrefix + 'v18';
 const scopedPath = path => new URL('.' + path, scope).pathname;
 const files = [
-  '/', '/styles.css', '/app.js', '/catalog.js', '/national-data.js', '/storage.js', '/dex-data.js', '/map.js', '/backup.js', '/card.js', '/trip.js', '/boot.js', '/rotom-dex.png', '/galmuri11.woff2', '/galmuri11-bold.woff2', '/app.webmanifest',
+  '/', '/styles.css', '/app.js', '/catalog.js', '/national-data.js', '/storage.js', '/dex-data.js', '/map.js', '/backup.js', '/card.js', '/trip.js', '/boot.js', '/rotom-dex.png', '/boot-lens.webp', '/boot-eye-left.webp', '/boot-eye-right.webp', '/boot-mouth.webp', '/rotom-eyes.webp', '/galmuri11.woff2', '/galmuri11-bold.woff2', '/app.webmanifest',
   '/icon.png', '/icon-large.png',
   ...entriesForRegion('hokkaido').map(entry => entry.art),
 ].map(scopedPath);
 const catalogImages = new Set([
   ...entries.map(entry => entry.art),
-  ...Object.values(dex).map(item => '/dex-' + item.id + '.png'),
+  ...Object.values(dex).flatMap(item => ['/dex-' + item.id + '.png', '/dex-' + item.id + '.webp']),
 ].map(scopedPath));
 
 self.addEventListener('install', event => {

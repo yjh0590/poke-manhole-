@@ -42,6 +42,11 @@ let previewUrl;
 let opener;
 let saving = false;
 let lidMap;
+let shownList = entries; // the list the previous and next buttons walk
+// Each view change is a history step, so back and forward work in the app and on the phone.
+let at = 0;
+let last = 0;
+history.replaceState({ at, view }, '');
 const wishKey = 'poke-route:wish';
 const wish = new Set();
 try {
@@ -143,8 +148,24 @@ function notify(message) {
   noticeTimer = setTimeout(() => { toast.hidden = true; }, 3200);
 }
 
-// Each Pokémon stands on a card tinted by its first type.
-const sprite = name => '<span class="mon" data-type="' + dex[name].types[0] + '"><img class="sprite" src="./dex-' + dex[name].id + '.png" alt="" width="96" height="96"></span>';
+// Each Pokémon stands on a card tinted by its first type, drawn as game dots or a 3D render.
+const artKey = 'poke-route:art';
+let art3d = false;
+try { art3d = localStorage.getItem(artKey) === '3d'; } catch { /* storage blocked: dots */ }
+const artSrc = id => './dex-' + id + (art3d ? '.webp' : '.png');
+const artToggle = '<div class="art-switch" role="group" aria-label="포켓몬 그림 방식"><button type="button" data-art="dot">도트</button><button type="button" data-art="3d">3D</button></div>';
+const sprite = name => '<span class="mon" data-type="' + dex[name].types[0] + '"><img class="sprite" data-id="' + dex[name].id + '" src="' + artSrc(dex[name].id) + '" alt="" width="96" height="96">' + '</span>';
+
+function markArtButtons() {
+  for (const button of document.querySelectorAll('[data-art]')) button.setAttribute('aria-pressed', String((button.dataset.art === '3d') === art3d));
+}
+
+function setArt(choice) {
+  art3d = choice === '3d';
+  try { localStorage.setItem(artKey, choice); } catch { /* keeps working until reload */ }
+  for (const image of document.querySelectorAll('.mon img')) image.src = artSrc(image.dataset.id);
+  markArtButtons();
+}
 
 function showPreview(entry) {
   const photoUrl = photoUrls.get(entry.id);
@@ -156,7 +177,7 @@ function showPreview(entry) {
   $('#preview-number').textContent = entry.number;
   $('#preview-city').textContent = entry.city;
   $('#preview-pokemon').textContent = pokemonList(entry);
-  preview.setAttribute('aria-label', entry.city + ' 맨홀 열기, ' + pokemonList(entry));
+  preview.querySelector('.preview-open').setAttribute('aria-label', entry.city + ' 맨홀 열기, ' + pokemonList(entry));
 }
 
 const typeChip = (type, factor) => '<span class="type" data-type="' + type + '">' + type + (factor > 2 ? ' ×4' : '') + '</span>';
@@ -197,6 +218,7 @@ function updateProgress() {
   const percent = Math.round(1000 * collection.size / entries.length) / 10;
   $('#saved-count').textContent = collection.size;
   $('#nav-count').textContent = collection.size;
+  greet();
   $('#total-count').textContent = entries.length;
   $('#percent').textContent = percent + '%';
   $('#progress-bar').setAttribute('aria-valuenow', percent);
@@ -230,6 +252,7 @@ function renderCards() {
   const wanted = view === 'catalog' && filter === 'wish';
   const shown = filterEntries(scope, search.value, view === 'collection' ? 'saved' : wanted ? 'all' : filter, collection)
     .filter(entry => !wanted || wish.has(entry.id));
+  shownList = shown;
   renderRoute(shown);
   $('#collection-tools').hidden = view !== 'collection';
   if (view === 'collection') renderBadges();
@@ -298,8 +321,86 @@ function setView(nextView) {
   }
   search.value = '';
   updateScope();
+  greet();
   window.scrollTo(0, 0);
   if (view === 'map') showMap();
+}
+
+const tips = [
+  '맨홀 300m 안에서 방문 인증을 하면 기록이 남아로토!',
+  '가고 싶은 곳에 담으면 지도 경로를 만들어 줄게로토!',
+  '사진은 이 기기에만 있어. 백업을 잊지 마로토!',
+  '포켓몬 카드 구석 버튼을 누르면 3D 모습이 보여로토!',
+];
+let tip = 0;
+const say = line => { $('#rotom-say').textContent = line; };
+
+// What Rotom says on its own, from where the user is and how far they have got.
+function greet() {
+  if (view === 'collection') say(collection.size ? '모은 기록이야로토! 백업도 잊지 마로토.' : '아직 기록이 없어로토. 첫 사진을 등록해 보자!');
+  else say(collection.size ? collection.size + '곳 발견했어로토! 다음은 어디로 갈까?' : '안녕! 첫 맨홀을 찾으러 가 보자로토!');
+}
+
+async function askRotom(choice) {
+  if (choice === 'talk') {
+    say(tips[tip++ % tips.length]);
+  } else if (choice === 'near') {
+    go('map');
+    (await lidMap)?.nearMe();
+  } else {
+    const left = entries.filter(entry => !entry.planned && !collection.has(entry.id));
+    const pick = left[Math.floor(Math.random() * left.length)];
+    if (!pick) return say('전부 발견했어로토! 대단해!');
+    say(pick.city + ' 맨홀은 어때로토?');
+    showEntry(pick);
+  }
+}
+
+function updateHistoryButtons() {
+  $('[data-nav="back"]').disabled = at === 0;
+  $('[data-nav="forward"]').disabled = at >= last;
+}
+
+function go(nextView) {
+  if (nextView !== view) {
+    last = ++at;
+    history.pushState({ at, view: nextView }, '');
+    updateHistoryButtons();
+  }
+  setView(nextView);
+}
+
+function goHome() {
+  filter = 'all';
+  catalogRegion = 'all';
+  visibleLimit = pageSize;
+  for (const tab of $('.filter-group').children) tab.setAttribute('aria-pressed', String(tab.dataset.filter === 'all'));
+  go('catalog');
+  regionSelect.value = 'all';
+  updateScope();
+}
+
+function stepList(id) {
+  return shownList.some(entry => entry.id === id) ? shownList : entries;
+}
+
+function stepper(entry) {
+  const list = stepList(entry.id);
+  const index = list.findIndex(item => item.id === entry.id);
+  const button = (step, label, content) => {
+    const target = list[index + step];
+    return '<button class="button" type="button" data-step="' + (target?.id ?? '') + '" data-direction="' + step + '" aria-label="' + label + '"' + (target ? '' : ' disabled') + '>' + content + '</button>';
+  };
+  return '<div class="stepper">' + button(-1, '이전 맨홀', icon('back') + ' 이전') + '<span>' + (index + 1) + ' / ' + list.length + '</span>' +
+    button(1, '다음 맨홀', '다음 ' + icon('next')) + '</div>';
+}
+
+function showStep(button) {
+  const { direction } = button.dataset;
+  showEntry(byId.get(Number(button.dataset.step)));
+  dialog.scrollTop = 0;
+  const same = dialogContent.querySelector('[data-direction="' + direction + '"]');
+  if (!same.disabled) same.focus();
 }
 
 function resetPreview() {
@@ -314,7 +415,9 @@ function showDialog(html) {
     opener = document.activeElement;
     dialog.showModal();
     // The phone's back button should close the dialog, not leave the app.
-    history.pushState({ dialog: true }, '');
+    history.pushState({ at, view, dialog: true }, '');
+    last = at;
+    updateHistoryButtons();
   }
   dialogContent.querySelector('[data-close]').focus();
 }
@@ -329,9 +432,9 @@ function showEntry(entry) {
   const record = collection.get(entry.id);
   const city = escapeHtml(entry.city);
   const region = regionByKey.get(entry.region);
-  showDialog('<div class="dialog-body">' + dialogHeading(escapeHtml(entry.place), region.name + ' ' + city + ' ' + entry.number) +
-    (record ? '<img class="dialog-photo" src="' + photoUrls.get(entry.id) + '" alt="내가 등록한 ' + city + ' 맨홀 사진">'
-      : '<img class="dialog-photo dialog-design" src="' + lidImage(entry) + '" alt="' + city + ' 맨홀 공식 디자인">') +
+  showDialog('<div class="dialog-body">' + dialogHeading(escapeHtml(entry.place), region.name + ' ' + city + ' ' + entry.number) + stepper(entry) +
+    '<div class="lid-frame">' + (record ? '<img class="dialog-photo" src="' + photoUrls.get(entry.id) + '" alt="내가 등록한 ' + city + ' 맨홀 사진">'
+      : '<img class="dialog-photo dialog-design" src="' + lidImage(entry) + '" alt="' + city + ' 맨홀 공식 디자인">') + artToggle + '</div>' +
     '<dl class="detail-meta"><div><dt>설치 장소</dt><dd><strong>' + escapeHtml(entry.place) + '</strong><br>' +
     escapeHtml(entry.addressKo) + '<br><span class="address-ja" lang="ja">' + escapeHtml(entry.addressJa) + '</span></dd></div>' +
     (entry.visitNote ? '<div><dt>방문 안내</dt><dd>' + escapeHtml(entry.visitNote) +
@@ -345,6 +448,7 @@ function showEntry(entry) {
     icon('camera') + (record ? ' 사진 바꾸기' : ' 사진 등록') + '</button>' +
     (record ? '<a class="button button-outline" href="' + photoUrls.get(entry.id) + '" download="poke-route-' + entry.number + '.jpg">' + icon('download') + ' 사진 다운로드</a>' : '') + '</div>' +
     '<ul class="dex-pages">' + entry.pokemon.split(' · ').map(dexPage).join('') + '</ul></div>');
+  markArtButtons();
   if (record) {
     dialogContent.querySelector('time').textContent = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium' }).format(record.savedAt);
     dialogContent.querySelector('.memo').textContent = record.memo;
@@ -487,9 +591,17 @@ function showUpload(entry) {
 document.addEventListener('click', event => {
   const button = event.target.closest('button');
   if (!button) return;
-  if (button.hasAttribute('data-view')) setView(button.dataset.view);
+  if (button.hasAttribute('data-view')) go(button.dataset.view);
+  if (button.dataset.nav === 'back') history.back();
+  if (button.dataset.nav === 'forward') history.forward();
+  if (button.dataset.nav === 'home') goHome();
+  if (button.dataset.step) showStep(button);
+  if (button.dataset.rotom) askRotom(button.dataset.rotom);
+  if (button.id === 'to-top') window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  if (button.hasAttribute('data-guide')) showDialog('<div class="dialog-body guide">' + dialogHeading('사용법') + $('#guide').innerHTML + '</div>');
   if (button.classList.contains('card')) showEntry(byId.get(Number(button.dataset.entry)));
-  if (button.id === 'preview') showEntry(byId.get(Number(button.dataset.entry)));
+  if (button.classList.contains('preview-open')) showEntry(byId.get(Number(preview.dataset.entry)));
+  if (button.dataset.art) setArt(button.dataset.art);
   if (button.hasAttribute('data-add')) showUpload(byId.get(Number(button.dataset.add)));
   if (button.hasAttribute('data-picker')) document.getElementById(button.dataset.picker).click();
   if (button.hasAttribute('data-card')) showCard(byId.get(Number(button.dataset.card)));
@@ -518,11 +630,28 @@ document.addEventListener('click', event => {
 dialog.addEventListener('cancel', event => {
   if (saving) event.preventDefault();
 });
-window.addEventListener('popstate', () => {
-  if (!dialog.open) return;
-  if (saving) history.pushState({ dialog: true }, '');
-  else dialog.close();
+window.addEventListener('popstate', event => {
+  if (dialog.open) {
+    if (saving) history.pushState({ at, view, dialog: true }, '');
+    else dialog.close();
+    return;
+  }
+  at = event.state?.at ?? 0;
+  updateHistoryButtons();
+  if (event.state?.view && event.state.view !== view) setView(event.state.view);
 });
+dialog.addEventListener('keydown', event => {
+  if (event.target.closest('input, select, textarea')) return;
+  const direction = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+  const button = direction && dialogContent.querySelector('[data-direction="' + direction + '"]:enabled');
+  if (button) showStep(button);
+});
+// The name in the header is home too, without reloading the page.
+$('.topbar h1 a').addEventListener('click', event => {
+  event.preventDefault();
+  goHome();
+});
+window.addEventListener('scroll', () => { $('#to-top').hidden = window.scrollY < 600 || view === 'map'; }, { passive: true });
 dialog.addEventListener('close', () => {
   if (history.state?.dialog) history.back();
   resetPreview();
@@ -564,6 +693,7 @@ moreCards.addEventListener('click', () => {
   $('#cards').children[firstNew]?.focus();
 });
 
+markArtButtons();
 updateScope();
 try {
   (await readPhotos()).forEach(setRecord);

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#c42f3c">
+  <meta name="theme-color" content="#ee4c30">
   <meta name="description" content="일본 전국 포켓몬 맨홀 496개의 위치를 찾고 사진을 기록하는 비공식 팬 도감.">
   <title>로토무 맨홀 도감</title>
   <script src="./boot.js"></script>
@@ -25,41 +25,54 @@
     <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
     <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="m5 15 7-7 7 7"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h12V9.5"/></symbol>
   </svg>
 
   <div id="boot" aria-hidden="true">
-    <div class="boot-half boot-top"></div>
-    <div class="boot-half boot-bottom"></div>
-    <div class="boot-device">
-      <div class="boot-lights"><i></i><i></i><i></i></div>
-      <div class="boot-screen">
-        <img src="./rotom-dex.png" alt="" width="600" height="600">
-        <span class="boot-bolt"></span><span class="boot-bolt"></span>
-      </div>
+    <img class="boot-lens" src="./boot-lens.webp" alt="">
+    <div class="boot-face">
+      <span class="boot-ring"></span>
+      <img class="boot-eye left" src="./boot-eye-left.webp" alt=""><img class="boot-eye right" src="./boot-eye-right.webp" alt="">
+      <img class="boot-mouth" src="./boot-mouth.webp" alt="">
+    </div>
+    <div class="boot-words">
       <p class="boot-talk"><strong>로토무 맨홀 도감</strong><span>안녕! 맨홀 도감을 켤게로토!</span></p>
       <p class="boot-hint">화면을 누르면 바로 시작해요</p>
     </div>
   </div>
 
   <header class="topbar">
-    <h1><a href="./"><img src="./icon.png" alt="" width="36" height="36">로토무 맨홀 도감</a></h1>
+    <h1><a href="./"><img src="./rotom-eyes.webp" alt="" width="50" height="30">로토무 맨홀 도감</a></h1>
+    <img class="topbar-face" src="./rotom-eyes.webp" alt="" width="106" height="64">
     <p class="tally">발견 <strong id="saved-count">0</strong> / <span id="total-count">496</span> <span id="percent">0%</span></p>
     <button type="button" class="button add" data-add><svg aria-hidden="true"><use href="#i-camera"/></svg>사진 등록</button>
     <div id="progress-bar" class="progress-bar" role="progressbar" aria-label="전국 수집 진행도" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span></span></div>
+    <div class="history" role="group" aria-label="이동">
+      <button type="button" data-nav="back" aria-label="뒤로" disabled><svg aria-hidden="true"><use href="#i-back"/></svg></button>
+      <button type="button" data-nav="home" aria-label="홈"><svg aria-hidden="true"><use href="#i-home"/></svg></button>
+      <button type="button" data-nav="forward" aria-label="앞으로" disabled><svg aria-hidden="true"><use href="#i-next"/></svg></button>
+    </div>
     <nav class="navigation" aria-label="주 메뉴">
       <button type="button" data-view="catalog" aria-current="page">도감</button>
       <button type="button" data-view="collection">내 사진 <span id="nav-count">0</span></button>
       <button type="button" data-view="map">지도</button>
+      <button type="button" data-guide>사용법</button>
     </nav>
   </header>
 
   <main>
-    <button type="button" id="preview" aria-label="선택한 맨홀 열기">
+    <div id="preview">
+      <button type="button" class="preview-open" aria-label="선택한 맨홀 열기"></button>
+      <div class="art-switch" role="group" aria-label="포켓몬 그림 방식"><button type="button" data-art="dot">도트</button><button type="button" data-art="3d">3D</button></div>
       <span class="preview-screen"><img class="preview-lid" alt=""><span class="preview-sprites"></span></span>
       <span class="preview-name"><span id="preview-number"></span><strong id="preview-city"></strong><span id="preview-pokemon"></span></span>
-    </button>
+    </div>
 
     <section id="map-view" aria-label="맨홀 지도" hidden>
+      <label class="search"><svg aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="map-search" placeholder="지도에서 찾기: 지역, 포켓몬, 번호" aria-label="지도에서 지역, 포켓몬, 번호 검색"></label>
       <p id="map-status" role="status"></p>
       <div id="map"></div>
       <div id="nearby">
@@ -70,7 +83,17 @@
     </section>
 
     <section id="catalog" class="catalog" aria-labelledby="catalog-title">
-      <h2 id="catalog-title">전국 도감</h2>
+      <div class="rotom">
+        <div class="rotom-talk">
+          <p id="rotom-say" aria-live="polite">안녕! 맨홀 도감이 켜졌어로토!</p>
+          <div class="rotom-choices">
+            <button type="button" data-rotom="near">가까운 맨홀!</button>
+            <button type="button" data-rotom="random">아무 데나!</button>
+            <button type="button" data-rotom="talk">팁 들려줘!</button>
+          </div>
+        </div>
+      </div>
+      <div class="title-row"><h2 id="catalog-title">전국 도감</h2><span class="result-count" id="result-count" role="status"></span></div>
       <label class="search"><svg aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="search" placeholder="지역, 포켓몬, 번호" aria-label="지역, 포켓몬, 번호 검색"></label>
       <div class="region-controls">
         <label for="region-select">지역</label>
@@ -84,7 +107,6 @@
           <button type="button" data-filter="missing" aria-pressed="false">미수집</button>
           <button type="button" data-filter="wish" aria-pressed="false">가고 싶은 곳</button>
         </div>
-        <span class="result-count" id="result-count" role="status"></span>
       </div>
       <div id="route" hidden></div>
       <div id="collection-tools" hidden>
@@ -100,18 +122,20 @@
       <div class="list" id="cards"></div>
       <div class="more"><button id="more-cards" class="button button-outline" type="button" hidden>다음 목록</button></div>
     </section>
-    <details class="install-guide" id="install-guide">
-      <summary>휴대폰 홈 화면에 추가</summary>
-      <div class="install-instructions">
-        <p><strong>안드로이드 Chrome</strong>더보기(⋮)를 누르고 ‘설치 및 바로가기 만들기’에서 설치를 선택해요.</p>
-        <p><strong>아이폰 Safari</strong>공유 버튼에서 ‘홈 화면에 추가’를 누르고 ‘웹 앱으로 열기’를 켠 뒤 추가해요.</p>
-        <p>아이폰은 홈 화면에 먼저 추가한 뒤 그 앱에서 사진을 등록하세요. Safari에서 등록한 사진은 홈 화면 앱에 보이지 않을 수 있어요.</p>
-        <p>사진과 수집 기록은 이 기기에만 저장돼요. 홈 화면 아이콘이나 사이트 데이터를 지우기 전에 ‘내 사진’에서 백업을 저장하세요.</p>
-      </div>
-    </details>
     <footer><p>비공식 팬 도감. 포켓몬 이미지와 설명의 권리는 Nintendo, Creatures, GAME FREAK에 있어요.</p><a href="https://data.pokefuta.com/ko/" target="_blank" rel="noopener">한국어 포케후타 지도</a><a href="https://local.pokemon.jp/manhole/" target="_blank" rel="noopener">맨홀 이미지와 설치 정보</a><a href="https://pokeapi.co/" target="_blank" rel="noopener">도감 데이터 PokeAPI</a></footer>
   </main>
 
+  <template id="guide">
+    <section><h3>맨홀 찾기</h3><p><strong>도감</strong>에서 지역, 포켓몬 이름, 번호로 검색해요. <strong>지도</strong>를 확대하면 맨홀 그림이 보이고, <strong>내 위치에서 가까운 순</strong>을 누르면 주변 맨홀이 나와요.</p></section>
+    <section><h3>도감 채우기</h3><p>맨홀을 찍은 뒤 <strong>사진 등록</strong>에서 맨홀을 고르고 사진을 저장해요. 맨홀 300m 안에서 <strong>현장 방문 인증</strong>을 누르면 방문 표시가 남아요.</p></section>
+    <section><h3>여행 계획</h3><p>맨홀을 열고 <strong>가고 싶은 곳</strong>에 담으세요. 도감의 가고 싶은 곳 필터에서 구글 지도 경로를 열 수 있어요.</p></section>
+    <section><h3>기록 보관</h3><p>등록한 맨홀에서는 도감 카드를 만들 수 있어요. <strong>내 사진</strong>에는 지역 완주 배지와 백업이 있어요.</p>
+      <p>사진은 이 기기에만 저장돼요. 홈 화면 아이콘이나 사이트 데이터를 지우기 전에 백업을 저장하세요.</p></section>
+    <section><h3>휴대폰 홈 화면에 추가</h3><p><strong>안드로이드 Chrome</strong>: 더보기(⋮)에서 ‘설치 및 바로가기 만들기’를 눌러 설치해요.</p>
+      <p><strong>아이폰 Safari</strong>: 공유 버튼에서 ‘홈 화면에 추가’를 누르고 ‘웹 앱으로 열기’를 켠 뒤 추가해요. 사진은 추가한 앱에서 등록하세요. Safari에서 등록한 사진은 앱에 보이지 않을 수 있어요.</p></section>
+  </template>
+
+  <button type="button" id="to-top" aria-label="맨 위로" hidden><svg aria-hidden="true"><use href="#i-up"/></svg></button>
   <dialog id="entry-dialog" aria-labelledby="dialog-title"><div id="dialog-content"></div></dialog>
   <div class="toast" id="toast" role="status" hidden></div>
 </body>

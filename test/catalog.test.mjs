@@ -76,8 +76,10 @@ test('every map entry has its own bundled Poké Lid image', async () => {
 test('every Pokémon on every lid has game dex data and a bundled sprite', async () => {
   for (const name of new Set(entries.flatMap(entry => entry.pokemon.split(' · ')))) {
     assert.ok(dex[name]?.types.every(Boolean), name);
-    const image = await readFile(new URL('../public/dex-' + dex[name].id + '.png', import.meta.url));
-    assert.equal(image.subarray(1, 4).toString(), 'PNG', name);
+    const dots = await readFile(new URL('../public/dex-' + dex[name].id + '.png', import.meta.url));
+    assert.equal(dots.subarray(1, 4).toString(), 'PNG', name);
+    const render = await readFile(new URL('../public/dex-' + dex[name].id + '.webp', import.meta.url));
+    assert.equal(render.subarray(8, 12).toString(), 'WEBP', name);
   }
   assert.deepEqual(dex['알로라 식스테일'].types, ['얼음']);
 });

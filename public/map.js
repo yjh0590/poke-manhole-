@@ -1,4 +1,4 @@
-import { entries, entriesForRegion, regions } from './catalog.js';
+import { entries, entriesForRegion, filterEntries, regions } from './catalog.js';
 
 // Loaded from the CDN only when the map tab opens, so the dex keeps working offline.
 const library = 'https://cdn.jsdelivr.net/npm/maplibre-gl@6.23.1/dist/maplibre-gl';
@@ -16,9 +16,9 @@ async function koreanStyle() {
   return style;
 }
 
-const lids = (collection, wish) => ({
+const lids = (collection, wish, shown = entries) => ({
   type: 'FeatureCollection',
-  features: entries.map(({ id, city, coords: [lat, lng] }) => ({
+  features: shown.map(({ id, city, coords: [lat, lng] }) => ({
     type: 'Feature',
     properties: { id, city, saved: collection.has(id), wish: wish.has(id) },
     geometry: { type: 'Point', coordinates: [lng, lat] },
@@ -109,6 +109,12 @@ export async function createMap(container, collection, onSelect, panel, wish) {
   map.addControl(new maplibre.NavigationControl({ showCompass: false }));
   const locate = new maplibre.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: true });
   map.addControl(locate);
+  // Back to the whole country from wherever the map has wandered.
+  const home = document.createElement('div');
+  home.className = 'maplibregl-ctrl maplibregl-ctrl-group';
+  home.innerHTML = '<button type="button" class="map-home" aria-label="전국 보기">전국</button>';
+  home.firstChild.addEventListener('click', () => fitJapan());
+  map.addControl({ onAdd: () => home, onRemove: () => home.remove() });
   map.setMissingStyleImageResolver(async id => {
     const [kind, number, saved, wished] = id.split('-');
     if (kind !== 'pin') return;
@@ -143,7 +149,7 @@ export async function createMap(container, collection, onSelect, panel, wish) {
   });
   const showMarkers = () => {
     for (const { area, element } of markers) {
-      element.hidden = map.getZoom() >= areaZoom;
+      element.hidden = Boolean(found) || map.getZoom() >= areaZoom;
       element.innerHTML = '<strong>' + area.name + '</strong>' + progress(area);
     }
   };
@@ -151,11 +157,14 @@ export async function createMap(container, collection, onSelect, panel, wish) {
   let here;
   // true after the button: nearest lids nationwide, until the user moves the map.
   let aroundMe = false;
+  // Lids matching the search box; null while it is empty.
+  let found = null;
+  const search = document.querySelector('#map-search');
   function renderList() {
     showMarkers();
     // Rebuilding rows on every GPS tick would swallow taps, so skip when nothing changed.
     const changed = key => key !== shown && (shown = key, true);
-    if (map.getZoom() < areaZoom && !aroundMe) {
+    if (map.getZoom() < areaZoom && !aroundMe && !found) {
       note.textContent = '지역을 누르면 맨홀이 보여요.';
       if (!changed('areas ' + areas.map(progress))) return;
       list.replaceChildren(...areas.map(area => {
@@ -173,9 +182,13 @@ export async function createMap(container, collection, onSelect, panel, wish) {
     const bounds = map.getBounds();
     const visible = entries.filter(({ coords: [lat, lng] }) => bounds.contains([lng, lat]));
     const center = map.getCenter();
-    const rows = aroundMe ? nearest(entries, here) : nearest(visible, here && bounds.contains([here[1], here[0]]) ? here : [center.lat, center.lng]);
-    const fromMe = aroundMe || (here && bounds.contains([here[1], here[0]]));
-    note.textContent = aroundMe ? '내 위치에서 가까운 ' + rows.length + '곳'
+    const inView = here && bounds.contains([here[1], here[0]]);
+    // A search lists every match, nearest first, wherever the map is.
+    const rows = found ? nearest(found, here ?? [center.lat, center.lng], 50)
+      : aroundMe ? nearest(entries, here) : nearest(visible, inView ? here : [center.lat, center.lng]);
+    const fromMe = found ? Boolean(here) : aroundMe || inView;
+    note.textContent = found ? (found.length ? '검색 결과 ' + found.length + '곳' + (found.length > rows.length ? ' 중 ' + rows.length + '곳' : '') : '검색 결과가 없어요.')
+      : aroundMe ? '내 위치에서 가까운 ' + rows.length + '곳'
       : rows.length ? '지도에 보이는 ' + visible.length + '곳 중 ' + (fromMe ? '내 위치' : '지도 가운데') + '에서 가까운 ' + rows.length + '곳'
       : '이 화면에는 맨홀이 없어요. 지도를 넓혀 보세요.';
     if (!changed(rows.map(({ entry, metres }) => [entry.id, fromMe ? metresText(metres) : '', collection.has(entry.id), wish.has(entry.id)]).join(';'))) return;
@@ -199,6 +212,25 @@ export async function createMap(container, collection, onSelect, panel, wish) {
       return row;
     }));
   }
+  const fitJapan = () => map.fitBounds(japan(maplibre), { padding: { top: 40, left: 36, right: 56, bottom: 96 } });
+  // A search shows its pins at every zoom; otherwise areas stand in for them when zoomed out.
+  const showPins = () => {
+    map.getSource('lids').setData(lids(collection, wish, found ?? entries));
+    for (const id of ['clusters', 'cluster-count', 'lids']) map.setLayerZoomRange(id, found ? 0 : areaZoom, 24);
+  };
+  function runSearch() {
+    const query = search.value.trim();
+    found = query ? filterEntries(entries, query, 'all', collection) : null;
+    aroundMe = false;
+    showPins();
+    if (found?.length) {
+      const bounds = found.reduce((box, { coords: [lat, lng] }) => box.extend([lng, lat]), new maplibre.LngLatBounds());
+      map.fitBounds(bounds, { padding: 60, maxZoom: 13 });
+    }
+    renderList();
+  }
+  const clearSearch = () => { if (found) { search.value = ''; found = null; showPins(); } };
+  search.addEventListener('input', runSearch);
   button.hidden = false;
   let asked = false;
   function denied() {
@@ -206,6 +238,7 @@ export async function createMap(container, collection, onSelect, panel, wish) {
     note.textContent = '위치를 알 수 없어요. 브라우저의 위치 권한을 확인해 주세요.';
   }
   button.addEventListener('click', () => {
+    clearSearch();
     // trigger() toggles tracking off when it is already on, so only call it for the first fix.
     if (here) {
       aroundMe = true;
@@ -224,11 +257,13 @@ export async function createMap(container, collection, onSelect, panel, wish) {
     asked = false;
     renderList();
   });
+  home.addEventListener('click', () => { aroundMe = false; clearSearch(); renderList(); });
   for (const type of ['dragstart', 'zoomstart']) map.on(type, event => { if (event.originalEvent) aroundMe = false; });
   map.on('click', 'clusters', () => { aroundMe = false; });
   locate.on('error', denied);
   map.on('moveend', renderList);
-  renderList();
+  // Text typed while the map was still loading.
+  if (search.value) runSearch(); else renderList();
 
   map.on('click', 'clusters', async event => {
     const [cluster] = event.features;
@@ -236,5 +271,5 @@ export async function createMap(container, collection, onSelect, panel, wish) {
     map.easeTo({ center: cluster.geometry.coordinates, zoom });
   });
   map.on('click', 'lids', event => onSelect(event.features[0].properties.id));
-  return { map, refresh: () => { map.getSource('lids').setData(lids(collection, wish)); renderList(); } };
+  return { map, nearMe: () => button.click(), refresh: () => { showPins(); renderList(); } };
 }
