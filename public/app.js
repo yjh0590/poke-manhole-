@@ -63,12 +63,30 @@ function showPreview(entry) {
   preview.setAttribute('aria-label', entry.city + ' 맨홀 열기, ' + pokemonList(entry));
 }
 
-function dexPage(name) {
+const typeChip = (type, factor) => '<span class="type" data-type="' + type + '">' + type + (factor > 2 ? ' ×4' : '') + '</span>';
+const statNames = ['HP', '공격', '방어', '특수공격', '특수방어', '스피드'];
+
+function dexMore(name, open) {
+  const { genus, abilities, weak, evolution, stats } = dex[name];
+  const rows = [
+    ['분류', escapeHtml(genus ?? '')],
+    ['특성', escapeHtml(abilities.filter(Boolean).join(', '))],
+    ['약점', weak.map(([type, factor]) => typeChip(type, factor)).join(' ')],
+    ['진화', evolution.length > 1 ? evolution.map((stage, i) => '<span class="stage">' + (i + 1) + '단계 ' + escapeHtml(stage.join(', ')) + '</span>').join('') : ''],
+  ].filter(([, value]) => value);
+  return '<details class="more-info"' + (open ? ' open' : '') + '><summary>자세한 정보</summary><dl>' +
+    rows.map(([term, value]) => '<div><dt>' + term + '</dt><dd>' + value + '</dd></div>').join('') + '</dl>' +
+    '<table><caption>능력치, 합계 ' + stats.reduce((sum, value) => sum + value, 0) + '</caption>' +
+    stats.map((value, i) => '<tr><th scope="row">' + statNames[i] + '</th><td>' + value + '</td><td><meter min="0" max="180" value="' + value + '" aria-hidden="true"></meter></td></tr>').join('') +
+    '</table></details>';
+}
+
+function dexPage(name, index, all) {
   const { no, types, height, weight, text } = dex[name];
   return '<li>' + sprite(name) + '<div><h3><span>No.' + String(no).padStart(4, '0') + '</span> ' + escapeHtml(name) + '</h3>' +
-    '<p class="types">' + types.map(type => '<span class="type" data-type="' + type + '">' + type + '</span>').join('') + '</p>' +
+    '<p class="types">' + types.map(type => typeChip(type)).join('') + '</p>' +
     '<p class="size">키 ' + height + 'm, 몸무게 ' + weight + 'kg</p></div>' +
-    (text ? '<p class="flavor">' + escapeHtml(text) + '</p>' : '') + '</li>';
+    (text ? '<p class="flavor">' + escapeHtml(text) + '</p>' : '') + dexMore(name, all.length === 1) + '</li>';
 }
 
 function setRecord(record) {
@@ -152,7 +170,7 @@ async function showMap() {
   }
   status.textContent = '지도를 불러오는 중이에요.';
   lidMap = import('./map.js')
-    .then(module => module.createMap(container, collection, id => showEntry(byId.get(id))))
+    .then(module => module.createMap(container, collection, id => showEntry(byId.get(id)), $('#nearby')))
     .then(created => { status.textContent = ''; return created; })
     .catch(() => {
       lidMap = undefined;

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { entries, regions, entriesForRegion, filterEntries } from '../public/catalog.js';
+import { areas, nearest } from '../public/map.js';
 import { dex } from '../public/dex-data.js';
 
 test('all 50 Hokkaido entries have distinct official IDs and locations', () => {
@@ -77,4 +78,23 @@ test('every Pokémon on every lid has game dex data and a bundled sprite', async
     assert.equal(image.subarray(1, 4).toString(), 'PNG', name);
   }
   assert.deepEqual(dex['알로라 식스테일'].types, ['얼음']);
+});
+
+test('nearby lids are ordered by real distance', () => {
+  const [first, second] = nearest(entries, [43.197, 140.994], 2);
+  assert.equal(first.entry.id, 188); // Otaru station
+  assert.ok(first.metres < 1000 && second.metres > first.metres);
+});
+
+test('dex pages carry weaknesses, stats and evolution', () => {
+  assert.deepEqual(dex['라프라스'].weak.map(([type]) => type).sort(), ['격투', '바위', '전기', '풀'].sort());
+  assert.ok(Object.values(dex).every(item => item.stats.length === 6 && item.genus && item.abilities.every(Boolean)));
+  assert.deepEqual(dex['식스테일'].evolution, [['식스테일'], ['나인테일']]);
+});
+
+test('regional-only evolutions stay off the base form and map areas cover every lid', () => {
+  assert.ok(!dex['나옹'].evolution.flat().includes('나이킹'));
+  assert.deepEqual(dex['창파나이트'].evolution, [['가라르 파오리'], ['창파나이트']]);
+  assert.deepEqual(areas.map(area => area.name), ['홋카이도', '도호쿠', '간토', '주부', '간사이', '주고쿠', '시코쿠', '규슈', '오키나와']);
+  assert.equal(areas.reduce((sum, area) => sum + area.lids.length, 0), entries.length);
 });
