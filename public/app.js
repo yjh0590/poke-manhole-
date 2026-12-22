@@ -1,6 +1,9 @@
 import { entries, entriesForRegion, filterEntries, regionByKey, regions } from './catalog.js';
 import { dex } from './dex-data.js';
 import { preparePhoto, readPhotos, writePhoto } from './storage.js';
+import { pack, shareOrSave, unpack } from './backup.js';
+import { makeCard } from './card.js';
+import { badges, checkVisit, routeLinks } from './trip.js';
 
 const $ = selector => document.querySelector(selector);
 const icon = name => '<svg aria-hidden="true"><use href="#i-' + name + '"/></svg>';
@@ -39,6 +42,98 @@ let previewUrl;
 let opener;
 let saving = false;
 let lidMap;
+const wishKey = 'poke-route:wish';
+const wish = new Set();
+try {
+  for (const id of JSON.parse(localStorage.getItem(wishKey) ?? '[]')) if (byId.has(id)) wish.add(id);
+} catch { /* A broken or blocked store just means an empty list. */ }
+
+function storeWish() {
+  try {
+    localStorage.setItem(wishKey, JSON.stringify([...wish]));
+  } catch {
+    notify('가고 싶은 곳을 저장할 수 없어요. 브라우저 설정을 확인해 주세요.');
+  }
+}
+
+const day = time => new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium' }).format(time);
+const wishLabel = id => icon('star') + (wish.has(id) ? ' 가고 싶은 곳에 담김' : ' 가고 싶은 곳에 담기');
+
+function renderBadges() {
+  const all = badges(collection);
+  const done = all.filter(badge => badge.done).length;
+  all.sort((a, b) => Number(b.done) - Number(a.done) || b.found / b.total - a.found / a.total);
+  $('#badges summary').textContent = '지역 완주 배지 ' + done + '/' + all.length;
+  $('#badges ul').innerHTML = all.map(badge => '<li class="' + (badge.done ? 'done' : badge.found ? 'started' : '') + '">' +
+    (badge.done ? icon('star') : '') + '<strong>' + badge.name + '</strong>' + badge.found + '/' + badge.total + '</li>').join('');
+}
+
+function renderRoute(shown) {
+  const box = $('#route');
+  const left = shown.filter(entry => !collection.has(entry.id));
+  box.hidden = !(view === 'catalog' && filter === 'wish' && left.length);
+  if (box.hidden) return;
+  box.innerHTML = '<p>아직 수집하지 않은 곳을 가까운 순서로 4곳씩 구글 지도 경로를 만들어요.</p>' + routeLinks(left).map(({ url, stops }, i) =>
+    '<a class="button button-outline" href="' + url + '" target="_blank" rel="noopener">' + icon('pin') + ' 경로 ' + (i + 1) + ', ' + stops.length + '곳</a>').join('');
+}
+
+async function restore(file) {
+  const status = $('#backup-status');
+  status.textContent = '백업을 확인하는 중이에요.';
+  let added = 0, kept = 0, unknown = 0;
+  saving = true;
+  try {
+    const backup = await unpack(file);
+    for (const item of backup.photos) {
+      if (!byId.has(item.id)) { unknown++; continue; }
+      const current = collection.get(item.id);
+      if (current && current.savedAt >= item.savedAt) { kept++; continue; }
+      // Copy the bytes so the stored photo does not depend on the picked file.
+      const record = { ...item, visitedAt: item.visitedAt ?? current?.visitedAt, blob: new Blob([await item.blob.arrayBuffer()], { type: 'image/jpeg' }) };
+      await writePhoto(record);
+      setRecord(record);
+      added++;
+      status.textContent = added + '장 불러왔어요.';
+    }
+    for (const id of backup.wish) if (byId.has(id)) wish.add(id);
+    storeWish();
+    status.textContent = '사진 ' + added + '장을 불러왔어요.' + (kept ? ' 더 새 사진이 있는 ' + kept + '장은 그대로 뒀어요.' : '') +
+      (unknown ? ' 알 수 없는 ' + unknown + '장은 건너뛰었어요.' : '');
+    navigator.storage?.persist?.();
+  } catch (error) {
+    status.textContent = error.message?.startsWith('백업') ? error.message
+      : '불러오는 중에 멈췄어요. ' + added + '장까지 저장됐어요. 저장 공간을 확인해 주세요.';
+  } finally {
+    saving = false;
+    updateProgress();
+    renderCards();
+    lidMap?.then(created => created?.refresh());
+  }
+}
+
+function showCard(entry) {
+  const record = collection.get(entry.id);
+  showDialog('<div class="dialog-body">' + dialogHeading('도감 카드') + '<p id="card-status" role="status">카드를 만드는 중이에요.</p>' +
+    '<img class="dialog-photo card-preview" alt="공유할 도감 카드" hidden><div class="dialog-actions"><button class="button button-primary" type="button" id="share-card" disabled>' +
+    icon('download') + ' 공유하거나 저장하기</button></div></div>');
+  const image = dialogContent.querySelector('.card-preview');
+  const button = dialogContent.querySelector('#share-card');
+  makeCard({
+    photo: record.blob, place: entry.place, where: regionByKey.get(entry.region).name + ' ' + entry.city + ' ' + entry.number,
+    pokemon: pokemonList(entry), date: day(record.savedAt), visited: Boolean(record.visitedAt),
+  }).then(blob => {
+    if (!image.isConnected) return;
+    previewUrl = URL.createObjectURL(blob);
+    image.src = previewUrl;
+    image.hidden = false;
+    dialogContent.querySelector('#card-status').textContent = '';
+    button.disabled = false;
+    button.addEventListener('click', () => shareOrSave(blob, 'poke-route-' + entry.number + '-card.jpg'));
+  }).catch(() => {
+    const status = dialogContent.querySelector('#card-status');
+    if (status) status.textContent = '카드를 만들 수 없어요. 다시 시도해 주세요.';
+  });
+}
 
 function notify(message) {
   const toast = $('#toast');
@@ -124,13 +219,19 @@ function card(entry) {
   return '<button class="card' + (saved ? ' complete' : '') + '" type="button" data-entry="' + entry.id + '">' +
     '<span class="card-id">' + entry.number + '</span><span class="card-art">' + art + '</span>' +
     '<span class="card-body"><strong>' + escapeHtml(entry.place) + '</strong><small>' + escapeHtml(location) + '</small><small>' + escapeHtml(pokemonList(entry)) + '</small></span>' +
-    (saved ? '<span class="ball" role="img" aria-label="수집 완료"></span>' : entry.planned ? '<span class="planned">설치 예정</span>' : '<span></span>') +
+    '<span class="marks">' + (wish.has(entry.id) ? '<span class="star" role="img" aria-label="가고 싶은 곳">' + icon('star') + '</span>' : '') +
+    (saved ? '<span class="ball" role="img" aria-label="수집 완료"></span>' : entry.planned ? '<span class="planned">설치 예정</span>' : '') + '</span>' +
     '</button>';
 }
 
 function renderCards() {
   const scope = entriesForRegion(regionSelect.value);
-  const shown = filterEntries(scope, search.value, view === 'collection' ? 'saved' : filter, collection);
+  const wanted = view === 'catalog' && filter === 'wish';
+  const shown = filterEntries(scope, search.value, view === 'collection' ? 'saved' : wanted ? 'all' : filter, collection)
+    .filter(entry => !wanted || wish.has(entry.id));
+  renderRoute(shown);
+  $('#collection-tools').hidden = view !== 'collection';
+  if (view === 'collection') renderBadges();
   const displayed = shown.slice(0, visibleLimit);
   $('#result-count').textContent = shown.length + '개';
   preview.hidden = !shown.length;
@@ -142,6 +243,10 @@ function renderCards() {
   }
   if (!scope.length) {
     $('#cards').innerHTML = '<div class="empty">' + icon('pin') + '<h3>공식 목록에 등록된 맨홀이 없어요</h3><p>다른 도도부현의 도감을 둘러볼 수 있어요.</p></div>';
+    return;
+  }
+  if (wanted && !search.value.trim()) {
+    $('#cards').innerHTML = '<div class="empty">' + icon('star') + '<h3>담아 둔 맨홀이 없어요</h3><p>맨홀을 열고 가고 싶은 곳에 담아 보세요.</p></div>';
     return;
   }
   const noPhotos = !search.value.trim() && (view === 'collection' || filter === 'saved');
@@ -170,7 +275,7 @@ async function showMap() {
   }
   status.textContent = '지도를 불러오는 중이에요.';
   lidMap = import('./map.js')
-    .then(module => module.createMap(container, collection, id => showEntry(byId.get(id)), $('#nearby')))
+    .then(module => module.createMap(container, collection, id => showEntry(byId.get(id)), $('#nearby'), wish))
     .then(created => { status.textContent = ''; return created; })
     .catch(() => {
       lidMap = undefined;
@@ -230,7 +335,9 @@ function showEntry(entry) {
     escapeHtml(entry.addressKo) + '<br><span class="address-ja" lang="ja">' + escapeHtml(entry.addressJa) + '</span></dd></div>' +
     (entry.visitNote ? '<div><dt>방문 안내</dt><dd>' + escapeHtml(entry.visitNote) +
       (entry.visitSource ? '<br><a class="visit-source" href="' + entry.visitSource + '" target="_blank" rel="noopener">현지 공지 보기</a>' : '') + '</dd></div>' : '') +
-    (record ? '<div><dt>내 기록</dt><dd><time></time><p class="memo"></p></dd></div>' : '') + '</dl>' +
+    (record ? '<div><dt>내 기록</dt><dd><time></time>' + (record.visitedAt ? '<p>현장 방문 인증 ' + day(record.visitedAt) + '</p>' : '') + '<p class="memo"></p></dd></div>' : '') + '</dl>' +
+    '<div class="dialog-actions"><button class="button button-outline wish" type="button" data-wish="' + entry.id + '" aria-pressed="' + wish.has(entry.id) + '">' + wishLabel(entry.id) + '</button>' +
+    (record ? '<button class="button button-outline" type="button" data-card="' + entry.id + '">' + icon('album') + ' 도감 카드 만들기</button>' : '') + '</div>' +
     '<div class="dialog-actions"><a class="button button-outline" href="' + entry.map + '" target="_blank" rel="noopener">' + icon('pin') + ' 지도에서 찾기</a>' +
     '<a class="button button-outline" href="' + entry.official + '" target="_blank" rel="noopener">공식 맨홀 보기</a></div>' +
     '<div class="dialog-actions"><button class="button button-primary" type="button" data-add="' + entry.id + '">' +
@@ -253,6 +360,8 @@ function showUpload(entry) {
     '<button class="button button-outline" type="button" data-picker="album-file">' + icon('album') + ' 앨범에서 선택</button>' +
     '<input id="camera-file" type="file" accept="image/*" capture="environment" hidden><input id="album-file" type="file" accept="image/*" hidden></div>' +
     '<label class="dialog-field">여행 메모 (선택)<textarea id="capture-memo" rows="2" maxlength="300" placeholder="이곳에서 기억하고 싶은 것"></textarea></label>' +
+    '<div class="dialog-actions"><button class="button button-outline" type="button" id="verify-visit">' + icon('pin') + ' 현장 방문 인증</button></div>' +
+    '<p class="dialog-note" id="visit-note" role="status">맨홀 300m 안에서 누르면 방문 표시가 남아요. 안 눌러도 저장돼요.</p>' +
     '<p class="dialog-note" id="capture-note"></p><p class="notice" id="capture-notice" role="alert"></p>' +
     '<button class="button button-primary" type="submit" id="save-photo">' + icon('check') + ' 도감에 저장</button></form>');
 
@@ -266,7 +375,29 @@ function showUpload(entry) {
   let photo;
   let selection = 0;
 
+  const visitNote = $('#visit-note');
+  let visit;
+
+  $('#verify-visit').addEventListener('click', () => {
+    const target = byId.get(Number(select.value));
+    if (!target) { visitNote.textContent = '맨홀을 먼저 선택해 주세요.'; return; }
+    const failed = () => { visitNote.textContent = '위치를 알 수 없어요. 브라우저의 위치 권한을 확인해 주세요.'; };
+    if (!navigator.geolocation) return failed();
+    visitNote.textContent = '내 위치를 확인하는 중이에요.';
+    navigator.geolocation.getCurrentPosition(({ coords }) => {
+      if (Number(select.value) !== target.id) return;
+      const problem = checkVisit(target, coords);
+      // Only the time is kept, never the position.
+      visit = problem ? undefined : { id: target.id, at: Date.now() };
+      visitNote.textContent = problem || '현장 방문을 확인했어요. 저장하면 표시가 남아요.';
+    }, failed, { enableHighAccuracy: true, timeout: 10000 });
+  });
+
   function updateNote() {
+    if (visit && visit.id !== Number(select.value)) {
+      visit = undefined;
+      visitNote.textContent = '맨홀을 바꿨으니 다시 인증해 주세요.';
+    }
     const existing = collection.get(Number(select.value));
     memo.value = existing?.memo ?? '';
     $('#capture-note').textContent = existing
@@ -326,7 +457,9 @@ function showUpload(entry) {
     }
     const target = byId.get(Number(select.value));
     if (!target || target.region !== captureRegion.value || saving) return;
-    const record = { id: target.id, blob: photo, memo: memo.value.trim(), savedAt: Date.now() };
+    const visitedAt = visit?.id === target.id ? visit.at : collection.get(target.id)?.visitedAt;
+    const record = { id: target.id, blob: photo, memo: memo.value.trim(), savedAt: Date.now(), ...(visitedAt && { visitedAt }) };
+    const wasDone = badges(collection).find(badge => badge.key === target.region)?.done;
     saving = true;
     const controls = [...event.currentTarget.querySelectorAll('button, select, textarea')];
     controls.forEach(control => { control.disabled = true; });
@@ -345,7 +478,8 @@ function showUpload(entry) {
     updateProgress();
     renderCards();
     showEntry(target);
-    notify(target.city + ' 맨홀을 도감에 등록했어요.');
+    const badge = badges(collection).find(badge => badge.key === target.region);
+    notify(badge?.done && !wasDone ? badge.name + ' 완주! 배지를 받았어요.' : target.city + ' 맨홀을 도감에 등록했어요.');
   });
 }
 
@@ -357,6 +491,20 @@ document.addEventListener('click', event => {
   if (button.id === 'preview') showEntry(byId.get(Number(button.dataset.entry)));
   if (button.hasAttribute('data-add')) showUpload(byId.get(Number(button.dataset.add)));
   if (button.hasAttribute('data-picker')) document.getElementById(button.dataset.picker).click();
+  if (button.hasAttribute('data-card')) showCard(byId.get(Number(button.dataset.card)));
+  if (button.hasAttribute('data-wish')) {
+    const id = Number(button.dataset.wish);
+    if (!wish.delete(id)) wish.add(id);
+    storeWish();
+    button.setAttribute('aria-pressed', String(wish.has(id)));
+    button.innerHTML = wishLabel(id);
+    renderCards();
+    lidMap?.then(created => created?.refresh());
+  }
+  if (button.id === 'export-backup') {
+    if (!collection.size && !wish.size) $('#backup-status').textContent = '백업할 기록이 아직 없어요.';
+    else shareOrSave(pack([...collection.values()], [...wish]), 'manhole-dex-' + new Date().toLocaleDateString('sv') + '.pokeroute');
+  }
   if (button.hasAttribute('data-close') && !saving) dialog.close();
   if (button.hasAttribute('data-filter')) {
     filter = button.dataset.filter;
@@ -388,6 +536,11 @@ for (const type of ['pointerover', 'focusin']) {
     if (row && row.dataset.entry !== preview.dataset.entry) showPreview(byId.get(Number(row.dataset.entry)));
   });
 }
+$('#backup-file').addEventListener('change', event => {
+  const [file] = event.target.files;
+  event.target.value = '';
+  if (file && !saving) restore(file);
+});
 search.addEventListener('input', () => {
   visibleLimit = pageSize;
   renderCards();

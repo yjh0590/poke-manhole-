@@ -19,6 +19,7 @@
     <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 6.5h3l1.8-2.7h6.4L17 6.5h3a1.5 1.5 0 0 1 1.5 1.5v11a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 19V8A1.5 1.5 0 0 1 4 6.5Z"/><circle cx="12" cy="13" r="3.7"/></symbol>
     <symbol id="i-pin" viewBox="0 0 24 24"><path d="M19 10c0 5-7 11-7 11s-7-6-7-11a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.3"/></symbol>
     <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h14m-5-5 5 5-5 5"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9Z"/></symbol>
     <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="5.8"/><path d="m15 15 4 4"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
@@ -66,8 +67,20 @@
           <button type="button" data-filter="all" aria-pressed="true">전체</button>
           <button type="button" data-filter="saved" aria-pressed="false">수집 완료</button>
           <button type="button" data-filter="missing" aria-pressed="false">미수집</button>
+          <button type="button" data-filter="wish" aria-pressed="false">가고 싶은 곳</button>
         </div>
         <span class="result-count" id="result-count" role="status"></span>
+      </div>
+      <div id="route" hidden></div>
+      <div id="collection-tools" hidden>
+        <p>사진은 이 기기에만 있어요. 가끔 백업 파일을 저장해 두세요.</p>
+        <div class="dialog-actions">
+          <button type="button" class="button button-primary" id="export-backup"><svg aria-hidden="true"><use href="#i-download"/></svg>백업 저장</button>
+          <button type="button" class="button" data-picker="backup-file">백업 불러오기</button>
+          <input type="file" id="backup-file" hidden>
+        </div>
+        <p id="backup-status" role="status"></p>
+        <details id="badges"><summary></summary><ul></ul></details>
       </div>
       <div class="list" id="cards"></div>
       <div class="more"><button id="more-cards" class="button button-outline" type="button" hidden>다음 목록</button></div>
@@ -78,7 +91,7 @@
         <p><strong>안드로이드 Chrome</strong>더보기(⋮)를 누르고 ‘설치 및 바로가기 만들기’에서 설치를 선택해요.</p>
         <p><strong>아이폰 Safari</strong>공유 버튼에서 ‘홈 화면에 추가’를 누르고 ‘웹 앱으로 열기’를 켠 뒤 추가해요.</p>
         <p>아이폰은 홈 화면에 먼저 추가한 뒤 그 앱에서 사진을 등록하세요. Safari에서 등록한 사진은 홈 화면 앱에 보이지 않을 수 있어요.</p>
-        <p>사진과 수집 기록은 이 기기에만 저장돼요. 홈 화면 아이콘이나 사이트 데이터를 지우기 전에 사진을 다운로드하세요.</p>
+        <p>사진과 수집 기록은 이 기기에만 저장돼요. 홈 화면 아이콘이나 사이트 데이터를 지우기 전에 ‘내 사진’에서 백업을 저장하세요.</p>
       </div>
     </details>
     <footer><p>비공식 팬 도감. 포켓몬 이미지와 설명의 권리는 Nintendo, Creatures, GAME FREAK에 있어요.</p><a href="https://data.pokefuta.com/ko/" target="_blank" rel="noopener">한국어 포케후타 지도</a><a href="https://local.pokemon.jp/manhole/" target="_blank" rel="noopener">맨홀 이미지와 설치 정보</a><a href="https://pokeapi.co/" target="_blank" rel="noopener">도감 데이터 PokeAPI</a></footer>

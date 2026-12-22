@@ -119,6 +119,21 @@ dialog::backdrop { background: #000a; }
 .more-info th { width: 72px; text-align: left; font-weight: 400; white-space: nowrap; }
 .more-info td:nth-child(2) { width: 36px; text-align: right; padding-right: 8px; }
 .more-info meter { width: 100%; height: 12px; }
+.filter-group { flex-wrap: wrap; }
+.marks { display: flex; align-items: center; gap: 6px; }
+.star svg, .wish[aria-pressed="true"] svg, #badges .done svg { fill: currentColor; }
+.star { display: flex; color: #2f6fd0; }
+.wish[aria-pressed="true"] { background: #2f6fd0; color: white; }
+#route { display: flex; flex-wrap: wrap; gap: 8px; }
+#route p { flex-basis: 100%; font-size: 13px; color: var(--sub); }
+#collection-tools { display: grid; gap: 6px; font-size: 13px; }
+#collection-tools .dialog-actions { margin-top: 0; }
+#badges summary { min-height: 40px; padding-top: 8px; cursor: pointer; font-weight: 700; }
+#badges ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
+#badges li { display: grid; justify-items: center; padding: 8px 4px; border: 2px dashed #b9c0b5; border-radius: 8px; color: var(--sub); }
+#badges li.started { border-style: solid; color: var(--ink); background: white; }
+#badges li.done { border: 2px solid var(--line); background: var(--cursor); color: var(--ink); }
+.card-preview { max-height: 60dvh; }
 .detail-meta { display: grid; gap: 8px; margin: 12px 0; }
 .detail-meta > div { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 8px; }
 .detail-meta dt { color: var(--sub); }

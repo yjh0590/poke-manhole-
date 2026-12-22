@@ -3,10 +3,10 @@ import { dex } from './dex-data.js';
 
 const scope = new URL(self.registration.scope);
 const cachePrefix = 'poke-route:' + scope.pathname + ':';
-const cacheName = cachePrefix + 'v13';
+const cacheName = cachePrefix + 'v14';
 const scopedPath = path => new URL('.' + path, scope).pathname;
 const files = [
-  '/', '/styles.css', '/app.js', '/catalog.js', '/national-data.js', '/storage.js', '/dex-data.js', '/map.js', '/galmuri11.woff2', '/galmuri11-bold.woff2', '/app.webmanifest',
+  '/', '/styles.css', '/app.js', '/catalog.js', '/national-data.js', '/storage.js', '/dex-data.js', '/map.js', '/backup.js', '/card.js', '/trip.js', '/galmuri11.woff2', '/galmuri11-bold.woff2', '/app.webmanifest',
   '/icon.png', '/icon-large.png',
   ...entriesForRegion('hokkaido').map(entry => entry.art),
 ].map(scopedPath);

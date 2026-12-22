@@ -16,11 +16,11 @@ async function koreanStyle() {
   return style;
 }
 
-const lids = collection => ({
+const lids = (collection, wish) => ({
   type: 'FeatureCollection',
   features: entries.map(({ id, city, coords: [lat, lng] }) => ({
     type: 'Feature',
-    properties: { id, city, saved: collection.has(id) },
+    properties: { id, city, saved: collection.has(id), wish: wish.has(id) },
     geometry: { type: 'Point', coordinates: [lng, lat] },
   })),
 });
@@ -59,17 +59,17 @@ export const nearest = (items, from, limit = 20) =>
 const metresText = metres => metres < 1000 ? Math.round(metres / 10) * 10 + 'm' : (metres / 1000).toFixed(metres < 10000 ? 1 : 0) + 'km';
 
 // Lid art as a round pin: a yellow ring once collected, grey art until then.
-async function pin(entry, saved) {
+async function pin(entry, saved, wished) {
   const image = new Image();
   image.src = '.' + entry.art;
   await image.decode();
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 96;
   const ctx = canvas.getContext('2d');
-  ctx.fillStyle = saved ? '#ffd23f' : '#20262b';
+  ctx.fillStyle = saved ? '#ffd23f' : wished ? '#2f6fd0' : '#20262b';
   ctx.arc(48, 48, 48, 0, Math.PI * 2);
   ctx.fill();
-  const inset = saved ? 10 : 5;
+  const inset = saved || wished ? 10 : 5;
   ctx.drawImage(image, inset, inset, 96 - inset * 2, 96 - inset * 2);
   const data = ctx.getImageData(0, 0, 96, 96);
   // Greyed by hand: older iOS Safari has no canvas filters.
@@ -79,10 +79,18 @@ async function pin(entry, saved) {
       data.data.fill(r * 0.3 + g * 0.59 + b * 0.11, i, i + 3);
     }
   }
-  return data;
+  if (saved || !wished) return data;
+  // The wish ring goes on after greying, or it loses its blue.
+  ctx.putImageData(data, 0, 0);
+  ctx.strokeStyle = '#2f6fd0';
+  ctx.lineWidth = 10;
+  ctx.beginPath();
+  ctx.arc(48, 48, 43, 0, Math.PI * 2);
+  ctx.stroke();
+  return ctx.getImageData(0, 0, 96, 96);
 }
 
-export async function createMap(container, collection, onSelect, panel) {
+export async function createMap(container, collection, onSelect, panel, wish) {
   const css = document.createElement('link');
   css.rel = 'stylesheet';
   css.href = library + '.css';
@@ -102,23 +110,23 @@ export async function createMap(container, collection, onSelect, panel) {
   const locate = new maplibre.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: true });
   map.addControl(locate);
   map.setMissingStyleImageResolver(async id => {
-    const [kind, number, saved] = id.split('-');
+    const [kind, number, saved, wished] = id.split('-');
     if (kind !== 'pin') return;
-    const image = await pin(entries.find(entry => entry.id === Number(number)), saved === 'true');
+    const image = await pin(entries.find(entry => entry.id === Number(number)), saved === 'true', wished === 'true');
     if (!map.hasImage(id)) map.addImage(id, image, { pixelRatio: 2 });
   });
   await new Promise(resolve => map.once('load', resolve));
 
   const font = ['Noto Sans Bold'];
   const single = ['!', ['has', 'point_count']];
-  map.addSource('lids', { type: 'geojson', data: lids(collection), cluster: true, clusterRadius: 40, clusterMaxZoom: 15 });
+  map.addSource('lids', { type: 'geojson', data: lids(collection, wish), cluster: true, clusterRadius: 40, clusterMaxZoom: 15 });
   map.addLayer({ id: 'clusters', type: 'circle', source: 'lids', filter: ['has', 'point_count'], minzoom: areaZoom,
     paint: { 'circle-color': '#c42f3c', 'circle-radius': 20, 'circle-stroke-width': 3, 'circle-stroke-color': '#fff' } });
   map.addLayer({ id: 'cluster-count', type: 'symbol', source: 'lids', filter: ['has', 'point_count'], minzoom: areaZoom,
     layout: { 'text-field': ['get', 'point_count_abbreviated'], 'text-font': font, 'text-size': 14, 'text-allow-overlap': true },
     paint: { 'text-color': '#fff' } });
   map.addLayer({ id: 'lids', type: 'symbol', source: 'lids', filter: single, minzoom: areaZoom,
-    layout: { 'icon-image': ['concat', 'pin-', ['get', 'id'], '-', ['get', 'saved']], 'icon-allow-overlap': true,
+    layout: { 'icon-image': ['concat', 'pin-', ['get', 'id'], '-', ['get', 'saved'], '-', ['get', 'wish']], 'icon-allow-overlap': true,
       'text-field': ['get', 'city'], 'text-font': font, 'text-size': 13, 'text-offset': [0, 2], 'text-anchor': 'top', 'text-optional': true },
     paint: { 'text-color': '#20262b', 'text-halo-color': '#fff', 'text-halo-width': 2 } });
 
@@ -170,7 +178,7 @@ export async function createMap(container, collection, onSelect, panel) {
     note.textContent = aroundMe ? '내 위치에서 가까운 ' + rows.length + '곳'
       : rows.length ? '지도에 보이는 ' + visible.length + '곳 중 ' + (fromMe ? '내 위치' : '지도 가운데') + '에서 가까운 ' + rows.length + '곳'
       : '이 화면에는 맨홀이 없어요. 지도를 넓혀 보세요.';
-    if (!changed(rows.map(({ entry, metres }) => [entry.id, fromMe ? metresText(metres) : '', collection.has(entry.id)]).join(';'))) return;
+    if (!changed(rows.map(({ entry, metres }) => [entry.id, fromMe ? metresText(metres) : '', collection.has(entry.id), wish.has(entry.id)]).join(';'))) return;
     list.replaceChildren(...rows.map(({ entry, metres }) => {
       const row = document.createElement('li');
       const open = document.createElement('button');
@@ -179,7 +187,7 @@ export async function createMap(container, collection, onSelect, panel) {
       open.querySelector('img').src = '.' + entry.art;
       open.querySelector('img').classList.toggle('saved', collection.has(entry.id));
       open.querySelector('strong').textContent = entry.place;
-      open.querySelector('small').textContent = (fromMe ? metresText(metres) + ', ' : '') + entry.city + (collection.has(entry.id) ? ', 수집 완료' : '');
+      open.querySelector('small').textContent = (fromMe ? metresText(metres) + ', ' : '') + entry.city + (collection.has(entry.id) ? ', 수집 완료' : '') + (wish.has(entry.id) ? ', 가고 싶은 곳' : '');
       open.addEventListener('click', () => onSelect(entry.id));
       const route = document.createElement('a');
       route.className = 'button';
@@ -228,5 +236,5 @@ export async function createMap(container, collection, onSelect, panel) {
     map.easeTo({ center: cluster.geometry.coordinates, zoom });
   });
   map.on('click', 'lids', event => onSelect(event.features[0].properties.id));
-  return { map, refresh: () => { map.getSource('lids').setData(lids(collection)); renderList(); } };
+  return { map, refresh: () => { map.getSource('lids').setData(lids(collection, wish)); renderList(); } };
 }

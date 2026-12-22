@@ -3,6 +3,8 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { entries, regions, entriesForRegion, filterEntries } from '../public/catalog.js';
 import { areas, nearest } from '../public/map.js';
+import { pack, unpack } from '../public/backup.js';
+import { badges, checkVisit, routeLinks } from '../public/trip.js';
 import { dex } from '../public/dex-data.js';
 
 test('all 50 Hokkaido entries have distinct official IDs and locations', () => {
@@ -97,4 +99,29 @@ test('regional-only evolutions stay off the base form and map areas cover every 
   assert.deepEqual(dex['창파나이트'].evolution, [['가라르 파오리'], ['창파나이트']]);
   assert.deepEqual(areas.map(area => area.name), ['홋카이도', '도호쿠', '간토', '주부', '간사이', '주고쿠', '시코쿠', '규슈', '오키나와']);
   assert.equal(areas.reduce((sum, area) => sum + area.lids.length, 0), entries.length);
+});
+
+test('a backup round-trips and a damaged one is refused', async () => {
+  const blob = new Blob([new Uint8Array([0xff, 0xd8, 1, 2, 3])]);
+  const file = pack([{ id: 188, memo: '메모', savedAt: 5, visitedAt: 4, blob }, { id: 1, memo: '', savedAt: 6, blob }], [2]);
+  const { photos, wish } = await unpack(file);
+  assert.deepEqual(wish, [2]);
+  assert.deepEqual(photos.map(({ blob: _, ...rest }) => rest), [{ id: 188, memo: '메모', savedAt: 5, visitedAt: 4 }, { id: 1, memo: '', savedAt: 6 }]);
+  assert.deepEqual(new Uint8Array(await photos[1].blob.arrayBuffer()), new Uint8Array(await blob.arrayBuffer()));
+  for (const damaged of [file.slice(0, file.size - 1), new Blob(['hello, world']), new Blob([file, 'x'])]) await assert.rejects(unpack(damaged));
+});
+
+test('badges skip empty prefectures and planned lids; routes and visits respect their limits', () => {
+  const visitable = new Map(entries.filter(entry => !entry.planned).map(entry => [entry.id, {}]));
+  assert.ok(badges(visitable).every(badge => badge.done && badge.total > 0));
+  assert.equal(badges(new Map()).filter(badge => badge.done).length, 0);
+  assert.ok(!badges(new Map()).some(badge => badge.key === 'hiroshima'));
+  const routes = routeLinks(entries.slice(0, 9));
+  assert.deepEqual(routes.map(route => route.stops.length), [4, 4, 1]);
+  assert.equal(new URL(routes[0].url).searchParams.get('waypoints').split('|').length, 3);
+  const lid = entries.find(entry => entry.id === 188);
+  const [latitude, longitude] = lid.coords;
+  assert.equal(checkVisit(lid, { latitude, longitude, accuracy: 20 }), '');
+  assert.match(checkVisit(lid, { latitude: latitude + 0.01, longitude, accuracy: 20 }), /떨어져/);
+  assert.match(checkVisit(lid, { latitude, longitude, accuracy: 900 }), /정확하지/);
 });
