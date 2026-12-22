@@ -1,0 +1,70 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import test from 'node:test';
+import { entries, regions, entriesForRegion, filterEntries } from '../public/catalog.js';
+
+test('all 50 Hokkaido entries have distinct official IDs and locations', () => {
+  const entries = entriesForRegion('hokkaido');
+  assert.equal(entries.length, 50);
+  assert.equal(new Set(entries.map(entry => entry.id)).size, 50);
+  assert.equal(new Set(entries.map(entry => entry.city)).size, 50);
+  assert.ok(entries.every(entry => entry.place && entry.pokemon));
+});
+
+test('all 47 prefectures can be opened and every official lid belongs to one', () => {
+  assert.equal(regions.length, 47);
+  assert.equal(entries.length, 496);
+  assert.equal(new Set(entries.map(entry => entry.id)).size, entries.length);
+  assert.equal(new Set(entries.map(entry => entry.number)).size, entries.length);
+  assert.equal(regions.reduce((count, region) => count + entriesForRegion(region.key).length, 0), entries.length);
+  assert.equal(entriesForRegion('hiroshima').length, 0);
+  assert.ok(entriesForRegion('tokyo').some(entry => entry.pokemon.includes('이상해씨')));
+});
+
+test('search matches Korean, Japanese, English, and catalog numbers', () => {
+  for (const query of ['삿포로', '札幌', ' SAPPORO ', 'HK-001', '조잔케이']) {
+    assert.deepEqual(filterEntries(entries, query, 'all', new Map()).map(entry => entry.id), [438]);
+  }
+  assert.ok(filterEntries(entries, '알로라 식스테일', 'all', new Map()).length > 20);
+  assert.equal(filterEntries(entries, '알로라로콘', 'all', new Map()).length, filterEntries(entries, '알로라식스테일', 'all', new Map()).length);
+});
+
+test('every lid has a Korean name and venue, the Japanese address and an official-coordinate map link', () => {
+  for (const entry of entries) {
+    assert.match(entry.city, /^[가-힣 ]+$/u, entry.number);
+    assert.match(entry.place, /[가-힣]/u, entry.number);
+    assert.match(entry.pokemon, /[가-힣]/u, entry.number);
+    assert.match(entry.addressKo, /^[가-힣0-9 .·()\-]+$/u, entry.number);
+    assert.match(entry.addressJa, /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u, entry.number);
+    const [lat, lng] = new URL(entry.map).searchParams.get('query').split(',').map(Number);
+    assert.ok(lat > 20 && lat < 47 && lng > 120 && lng < 152, entry.number);
+  }
+});
+
+test('corrected names, relocations, admission rules and the planned lid survive the data import', () => {
+  const byId = new Map(entries.map(entry => [entry.id, entry]));
+  assert.equal(byId.get(188).pokemon, '알로라 식스테일');
+  assert.match(byId.get(2).place, /긴쇼 옆 보도/u);
+  assert.match(byId.get(2).visitNote, /2026년 7월 17일/u);
+  assert.match(byId.get(184).visitNote, /12월 15일부터 29일까지/u);
+  assert.match(byId.get(382).visitNote, /유료 입장권/u);
+  assert.match(byId.get(461).visitNote, /설치를 확인/u);
+  assert.equal(byId.get(489).planned, true);
+});
+test('collection filters apply after matching the search', () => {
+  const collection = new Map([[438, {}]]);
+  assert.equal(filterEntries(entries, '', 'saved', collection).length, 1);
+  assert.equal(filterEntries(entries, '', 'missing', collection).length, entries.length - 1);
+  assert.equal(filterEntries(entries, '오타루', 'saved', collection).length, 0);
+  assert.equal(filterEntries(entriesForRegion('tokyo'), '', 'saved', collection).length, 0);
+});
+
+test('every map entry has its own bundled Poké Lid image', async () => {
+  assert.equal(new Set(entries.map(entry => entry.art)).size, entries.length);
+  for (const { id, art, region } of entries) {
+    assert.equal(art, '/lid-' + id + (region === 'hokkaido' ? '.png' : '.webp'));
+    const image = await readFile(new URL('../public' + art, import.meta.url));
+    if (region === 'hokkaido') assert.equal(image.subarray(1, 4).toString(), 'PNG');
+    else assert.equal(image.subarray(8, 12).toString(), 'WEBP');
+  }
+});
