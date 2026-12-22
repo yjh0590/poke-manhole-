@@ -38,6 +38,7 @@ let noticeTimer;
 let previewUrl;
 let opener;
 let saving = false;
+let lidMap;
 
 function notify(message) {
   const toast = $('#toast');
@@ -142,9 +143,30 @@ function updateScope() {
   renderCards();
 }
 
+async function showMap() {
+  const container = $('#map');
+  const status = $('#map-status');
+  if (lidMap) {
+    (await lidMap)?.refresh();
+    return;
+  }
+  status.textContent = '지도를 불러오는 중이에요.';
+  lidMap = import('./map.js')
+    .then(module => module.createMap(container, collection, id => showEntry(byId.get(id))))
+    .then(created => { status.textContent = ''; return created; })
+    .catch(() => {
+      lidMap = undefined;
+      container.replaceChildren();
+      status.innerHTML = '지도를 불러올 수 없어요. 인터넷 연결을 확인한 뒤 다시 눌러 주세요. ' +
+        '<a href="https://data.pokefuta.com/ko/map.html" target="_blank" rel="noopener">외부 지도 열기</a>';
+    });
+}
+
 function setView(nextView) {
   if (view !== nextView) regionSelect.value = nextView === 'collection' ? 'all' : catalogRegion;
   view = nextView;
+  $('main').dataset.view = view;
+  $('#map-view').hidden = view !== 'map';
   $('.filter-group').hidden = view !== 'catalog';
   for (const button of $('.navigation').querySelectorAll('[data-view]')) {
     if (button.dataset.view === view) button.setAttribute('aria-current', 'page');
@@ -153,6 +175,7 @@ function setView(nextView) {
   search.value = '';
   updateScope();
   window.scrollTo(0, 0);
+  if (view === 'map') showMap();
 }
 
 function resetPreview() {
@@ -166,6 +189,8 @@ function showDialog(html) {
   if (!dialog.open) {
     opener = document.activeElement;
     dialog.showModal();
+    // The phone's back button should close the dialog, not leave the app.
+    history.pushState({ dialog: true }, '');
   }
   dialogContent.querySelector('[data-close]').focus();
 }
@@ -188,12 +213,12 @@ function showEntry(entry) {
     (entry.visitNote ? '<div><dt>방문 안내</dt><dd>' + escapeHtml(entry.visitNote) +
       (entry.visitSource ? '<br><a class="visit-source" href="' + entry.visitSource + '" target="_blank" rel="noopener">현지 공지 보기</a>' : '') + '</dd></div>' : '') +
     (record ? '<div><dt>내 기록</dt><dd><time></time><p class="memo"></p></dd></div>' : '') + '</dl>' +
-    '<ul class="dex-pages">' + entry.pokemon.split(' · ').map(dexPage).join('') + '</ul>' +
     '<div class="dialog-actions"><a class="button button-outline" href="' + entry.map + '" target="_blank" rel="noopener">' + icon('pin') + ' 지도에서 찾기</a>' +
     '<a class="button button-outline" href="' + entry.official + '" target="_blank" rel="noopener">공식 맨홀 보기</a></div>' +
     '<div class="dialog-actions"><button class="button button-primary" type="button" data-add="' + entry.id + '">' +
     icon('camera') + (record ? ' 사진 바꾸기' : ' 사진 등록') + '</button>' +
-    (record ? '<a class="button button-outline" href="' + photoUrls.get(entry.id) + '" download="poke-route-' + entry.number + '.jpg">' + icon('download') + ' 사진 다운로드</a>' : '') + '</div></div>');
+    (record ? '<a class="button button-outline" href="' + photoUrls.get(entry.id) + '" download="poke-route-' + entry.number + '.jpg">' + icon('download') + ' 사진 다운로드</a>' : '') + '</div>' +
+    '<ul class="dex-pages">' + entry.pokemon.split(' · ').map(dexPage).join('') + '</ul></div>');
   if (record) {
     dialogContent.querySelector('time').textContent = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium' }).format(record.savedAt);
     dialogContent.querySelector('.memo').textContent = record.memo;
@@ -297,6 +322,8 @@ function showUpload(entry) {
       controls.forEach(control => { control.disabled = false; });
     }
     setRecord(record);
+    navigator.storage?.persist?.();
+    lidMap?.then(created => created?.refresh());
     updateProgress();
     renderCards();
     showEntry(target);
@@ -324,7 +351,13 @@ document.addEventListener('click', event => {
 dialog.addEventListener('cancel', event => {
   if (saving) event.preventDefault();
 });
+window.addEventListener('popstate', () => {
+  if (!dialog.open) return;
+  if (saving) history.pushState({ dialog: true }, '');
+  else dialog.close();
+});
 dialog.addEventListener('close', () => {
+  if (history.state?.dialog) history.back();
   resetPreview();
   if (opener?.isConnected) opener.focus();
   else if (opener?.dataset.entry) $('button[data-entry="' + opener.dataset.entry + '"]')?.focus();

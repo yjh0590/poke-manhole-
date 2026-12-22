@@ -51,6 +51,7 @@ export const entries = nationalLocations.map(
       : 'HK-' + String(rank + 1).padStart(3, '0');
     return {
       id, region, city, japanese, english, place, addressKo, addressJa, pokemon, pokemonJa, visitNote, planned, number,
+      coords,
       visitSource: visitSources[id],
       art: '/lid-' + id + (region === 'hokkaido' ? '.png' : '.webp'),
       official: 'https://local.pokemon.jp/manhole/desc/' + id + '/?is_modal=1',
