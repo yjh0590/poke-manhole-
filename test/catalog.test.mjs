@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { entries, regions, entriesForRegion, filterEntries } from '../public/catalog.js';
+import { dex } from '../public/dex-data.js';
 
 test('all 50 Hokkaido entries have distinct official IDs and locations', () => {
   const entries = entriesForRegion('hokkaido');
@@ -67,4 +68,13 @@ test('every map entry has its own bundled Poké Lid image', async () => {
     if (region === 'hokkaido') assert.equal(image.subarray(1, 4).toString(), 'PNG');
     else assert.equal(image.subarray(8, 12).toString(), 'WEBP');
   }
+});
+
+test('every Pokémon on every lid has game dex data and a bundled sprite', async () => {
+  for (const name of new Set(entries.flatMap(entry => entry.pokemon.split(' · ')))) {
+    assert.ok(dex[name]?.types.every(Boolean), name);
+    const image = await readFile(new URL('../public/dex-' + dex[name].id + '.png', import.meta.url));
+    assert.equal(image.subarray(1, 4).toString(), 'PNG', name);
+  }
+  assert.deepEqual(dex['알로라 식스테일'].types, ['얼음']);
 });

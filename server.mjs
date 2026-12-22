@@ -4,7 +4,7 @@ import { extname } from 'node:path';
 
 const types = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp',
+  '.css': 'text/css; charset=utf-8', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8',
   '.webmanifest': 'application/manifest+json',
 };
 const port = Number(process.env.PORT ?? 4173);
@@ -17,7 +17,7 @@ createServer(async (request, response) => {
   }
   const localPath = path.replace(/^\/poke-route\//u, '/');
   const file = localPath === '/' ? 'index.html' : localPath.slice(1);
-  if (!/^[a-z0-9-]+\.[a-z]+$/u.test(file) || !types[extname(file)]) {
+  if (!/^[a-z0-9-]+\.[a-z0-9]+$/u.test(file) || !types[extname(file)]) {
     response.writeHead(404).end();
     return;
   }

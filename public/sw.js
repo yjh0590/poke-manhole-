@@ -1,15 +1,19 @@
 import { entries, entriesForRegion } from './catalog.js';
+import { dex } from './dex-data.js';
 
 const scope = new URL(self.registration.scope);
 const cachePrefix = 'poke-route:' + scope.pathname + ':';
-const cacheName = cachePrefix + 'v7';
+const cacheName = cachePrefix + 'v8';
 const scopedPath = path => new URL('.' + path, scope).pathname;
 const files = [
-  '/', '/styles.css', '/app.js', '/catalog.js', '/national-data.js', '/storage.js', '/app.webmanifest',
+  '/', '/styles.css', '/app.js', '/catalog.js', '/national-data.js', '/storage.js', '/dex-data.js', '/galmuri11.woff2', '/galmuri11-bold.woff2', '/app.webmanifest',
   '/icon.png', '/icon-large.png',
   ...entriesForRegion('hokkaido').map(entry => entry.art),
 ].map(scopedPath);
-const catalogImages = new Set(entries.map(entry => scopedPath(entry.art)));
+const catalogImages = new Set([
+  ...entries.map(entry => entry.art),
+  ...Object.values(dex).map(item => '/dex-' + item.id + '.png'),
+].map(scopedPath));
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(files)).then(() => self.skipWaiting()));

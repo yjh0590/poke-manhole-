@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#b72537">
-  <meta name="description" content="일본 전국의 포켓몬 맨홀을 발견하고, 직접 찍은 사진으로 나만의 도감을 채우세요.">
-  <title>포케루트 · 포켓몬 맨홀 도감</title>
+  <meta name="theme-color" content="#c42f3c">
+  <meta name="description" content="일본 전국 포켓몬 맨홀 496개의 위치를 찾고 사진을 기록하는 비공식 팬 도감.">
+  <title>포케루트 맨홀 도감</title>
   <link rel="stylesheet" href="./styles.css">
   <link rel="manifest" href="./app.webmanifest">
   <link rel="icon" href="./icon.png">
@@ -14,79 +14,38 @@
 </head>
 <body>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-    <symbol id="i-logo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.4"/><path d="M12 1v6m0 10v6M1 12h6m10 0h6"/></symbol>
     <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1"/><rect x="13.5" y="3.5" width="7" height="7" rx="1"/><rect x="3.5" y="13.5" width="7" height="7" rx="1"/><rect x="13.5" y="13.5" width="7" height="7" rx="1"/></symbol>
     <symbol id="i-album" viewBox="0 0 24 24"><rect x="6" y="3" width="15" height="16" rx="2"/><path d="M3 7v13a1 1 0 0 0 1 1h13m-8-6 3-3 2 2 2.5-3L20 15"/><circle cx="11" cy="8" r="1"/></symbol>
     <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 6.5h3l1.8-2.7h6.4L17 6.5h3a1.5 1.5 0 0 1 1.5 1.5v11a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 19V8A1.5 1.5 0 0 1 4 6.5Z"/><circle cx="12" cy="13" r="3.7"/></symbol>
     <symbol id="i-pin" viewBox="0 0 24 24"><path d="M19 10c0 5-7 11-7 11s-7-6-7-11a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.3"/></symbol>
     <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h14m-5-5 5 5-5 5"/></symbol>
-    <symbol id="i-external" viewBox="0 0 24 24"><path d="M7 17 17 7M7 7h10v10"/></symbol>
     <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="5.8"/><path d="m15 15 4 4"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
     <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
   </svg>
 
-  <main class="device-shell">
-    <header class="toolbar">
-      <a class="brand" href="./" aria-label="포케루트 홈">
-        <span class="brand-icon"><svg aria-hidden="true"><use href="#i-logo"/></svg></span>
-        <span><strong>포케루트</strong><small>POKÉ ROUTE</small></span>
-      </a>
-      <nav class="navigation" aria-label="주 메뉴">
-        <button type="button" data-view="catalog" aria-current="page"><svg aria-hidden="true"><use href="#i-grid"/></svg>도감</button>
-        <button type="button" data-view="collection"><svg aria-hidden="true"><use href="#i-album"/></svg>내 컬렉션 <span id="nav-count">0</span></button>
-        <a href="https://data.pokefuta.com/ko/map.html" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#i-pin"/></svg>전국 지도 <svg class="out" aria-hidden="true"><use href="#i-external"/></svg></a>
-      </nav>
-      <button type="button" class="button shutter" data-add><svg aria-hidden="true"><use href="#i-camera"/></svg> 사진 등록</button>
-    </header>
+  <header class="topbar">
+    <h1><a href="./"><img src="./icon.png" alt="" width="34" height="34">맨홀 도감</a></h1>
+    <p class="tally">발견 <strong id="saved-count">0</strong> / <span id="total-count">496</span> <span id="percent">0%</span></p>
+    <button type="button" class="button add" data-add><svg aria-hidden="true"><use href="#i-camera"/></svg>사진 등록</button>
+    <div id="progress-bar" class="progress-bar" role="progressbar" aria-label="전국 수집 진행도" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span></span></div>
+    <nav class="navigation" aria-label="주 메뉴">
+      <button type="button" data-view="catalog" aria-current="page">도감</button>
+      <button type="button" data-view="collection">내 사진 <span id="nav-count">0</span></button>
+      <a href="https://data.pokefuta.com/ko/map.html" target="_blank" rel="noopener">지도</a>
+    </nav>
+  </header>
 
-    <section id="hero" aria-labelledby="hero-title">
-      <div class="display-bezel">
-        <div class="hero">
-          <div class="hero-content">
-            <div class="hero-region"><svg aria-hidden="true"><use href="#i-pin"/></svg> 일본 전국 <span>47개 도도부현</span></div>
-            <h1 id="hero-title">포켓몬<br>맨홀 도감</h1>
-            <p>여행에서 발견한 맨홀을<br>직접 찍어 도감에 등록하세요.</p>
-            <a class="button screen-link" href="#catalog">도감 둘러보기 <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
-          </div>
-          <button class="hero-lid" type="button" data-entry="188">
-            <img src="./lid-188.png" alt="알로라 식스테일이 그려진 오타루 포켓몬 맨홀" fetchpriority="high">
-            <span class="hero-caption"><span id="featured-number">HK-002</span> <strong id="featured-city">오타루</strong> <svg aria-hidden="true"><use href="#i-arrow"/></svg></span>
-          </button>
-        </div>
-      </div>
-      <div class="device-controls">
-        <div class="speaker" aria-hidden="true"></div>
-        <div class="device-keys" role="group" aria-label="맨홀 미리보기">
-          <button type="button" class="device-key" data-browse="previous"><svg aria-hidden="true"><use href="#i-arrow"/></svg><span>이전 맨홀</span></button>
-          <button type="button" class="device-key" data-browse="next"><span>다음 맨홀</span><svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
-        </div>
-      </div>
-      <span id="featured-announcement" class="visually-hidden" role="status"></span>
-    </section>
-
-    <section class="progress-panel" aria-labelledby="progress-title">
-      <div class="progress-icon"><svg><use href="#i-logo"/></svg></div>
-      <div class="progress-text"><h2 id="progress-title">전국 수집 진행도</h2><p><strong id="saved-count">0</strong> / <span id="total-count">496</span>개 수집</p></div>
-      <div id="progress-bar" class="progress-bar" role="progressbar" aria-labelledby="progress-title" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span></span></div>
-      <strong id="percent">0%</strong>
-    </section>
-
-    <details class="install-guide" id="install-guide">
-      <summary>휴대폰 홈 화면에 추가</summary>
-      <div class="install-instructions">
-        <p><strong>안드로이드 · Chrome</strong>더보기(⋮) → 설치 및 바로가기 만들기 → 설치</p>
-        <p><strong>아이폰 · Safari</strong>공유 → 홈 화면에 추가 → 웹 앱으로 열기 → 추가</p>
-        <p class="install-note">등록한 사진과 수집 기록은 이 기기에 저장돼요. 다른 휴대폰이나 PC로 자동 동기화되지 않아요.</p>
-      </div>
-    </details>
+  <main>
+    <button type="button" id="preview" aria-label="선택한 맨홀 열기">
+      <span class="preview-screen"><img class="preview-lid" alt=""><span class="preview-sprites"></span></span>
+      <span class="preview-name"><span id="preview-number"></span><strong id="preview-city"></strong><span id="preview-pokemon"></span></span>
+    </button>
 
     <section id="catalog" class="catalog" aria-labelledby="catalog-title">
-      <div class="section-heading">
-        <div><div class="breadcrumb"><svg aria-hidden="true"><use href="#i-pin"/></svg><span id="current-region">일본 전국</span></div><h2 id="catalog-title">전국 도감</h2><p id="catalog-description">도도부현을 고르거나 전국에서 포켓몬을 찾아보세요.</p></div>
-        <label class="search"><svg><use href="#i-search"/></svg><input type="search" id="search" placeholder="지역, 포켓몬, 번호 검색" aria-label="지역, 포켓몬, 번호 검색"></label>
-      </div>
+      <h2 id="catalog-title">전국 도감</h2>
+      <label class="search"><svg aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="search" placeholder="지역, 포켓몬, 번호" aria-label="지역, 포켓몬, 번호 검색"></label>
       <div class="region-controls">
         <label for="region-select">지역</label>
         <select id="region-select"><option value="all">일본 전국</option></select>
@@ -100,10 +59,18 @@
         </div>
         <span class="result-count" id="result-count" role="status"></span>
       </div>
-      <div class="grid" id="cards"></div>
-      <div class="more"><button id="more-cards" class="button button-outline" type="button" hidden>맨홀 더 보기</button></div>
+      <div class="list" id="cards"></div>
+      <div class="more"><button id="more-cards" class="button button-outline" type="button" hidden>다음 목록</button></div>
     </section>
-    <footer><span>포케루트 · 비공식 팬 도감</span><div class="footer-links"><a href="https://data.pokefuta.com/ko/" target="_blank" rel="noopener">한국어 포케후타 지도 <svg><use href="#i-external"/></svg></a><a href="https://local.pokemon.jp/manhole/" target="_blank" rel="noopener">이미지·설치 정보 출처 <svg><use href="#i-external"/></svg></a></div></footer>
+    <details class="install-guide" id="install-guide">
+      <summary>휴대폰 홈 화면에 추가</summary>
+      <div class="install-instructions">
+        <p><strong>안드로이드 Chrome</strong>더보기(⋮)를 누르고 ‘설치 및 바로가기 만들기’에서 설치를 선택해요.</p>
+        <p><strong>아이폰 Safari</strong>공유 버튼에서 ‘홈 화면에 추가’를 누르고 ‘웹 앱으로 열기’를 켠 뒤 추가해요.</p>
+        <p>사진과 수집 기록은 이 기기에만 저장돼요. 다른 기기와 동기화되지 않아요.</p>
+      </div>
+    </details>
+    <footer><p>비공식 팬 도감. 포켓몬 이미지와 설명의 권리는 Nintendo, Creatures, GAME FREAK에 있어요.</p><a href="https://data.pokefuta.com/ko/" target="_blank" rel="noopener">한국어 포케후타 지도</a><a href="https://local.pokemon.jp/manhole/" target="_blank" rel="noopener">맨홀 이미지와 설치 정보</a><a href="https://pokeapi.co/" target="_blank" rel="noopener">도감 데이터 PokeAPI</a></footer>
   </main>
 
   <dialog id="entry-dialog" aria-labelledby="dialog-title"><div id="dialog-content"></div></dialog>

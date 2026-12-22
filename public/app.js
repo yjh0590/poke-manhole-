@@ -1,17 +1,20 @@
 import { entries, entriesForRegion, filterEntries, regionByKey, regions } from './catalog.js';
+import { dex } from './dex-data.js';
 import { preparePhoto, readPhotos, writePhoto } from './storage.js';
 
 const $ = selector => document.querySelector(selector);
 const icon = name => '<svg aria-hidden="true"><use href="#i-' + name + '"/></svg>';
 const lidImage = entry => '.' + entry.art;
+// ' · ' is only the data separator; people see commas.
+const pokemonList = entry => entry.pokemon.replaceAll(' · ', ', ');
 const escapeHtml = value => value.replace(/[&<>"']/g, character => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 })[character]);
-const pageSize = 24;
+const pageSize = 50;
 const collection = new Map();
 const photoUrls = new Map();
 const byId = new Map(entries.map(entry => [entry.id, entry]));
-const featuredLid = $('.hero-lid');
+const preview = $('#preview');
 const dialog = $('#entry-dialog');
 const dialogContent = $('#dialog-content');
 const search = $('#search');
@@ -24,7 +27,7 @@ for (const region of regions) {
 }
 const regionOptions = [...groupedRegions].map(([group, groupRegions]) =>
   '<optgroup label="' + group + '">' + groupRegions.map(region =>
-    '<option value="' + region.key + '">' + region.name + ' · ' + entriesForRegion(region.key).length + '개</option>',
+    '<option value="' + region.key + '">' + region.name + ' (' + entriesForRegion(region.key).length + '개)</option>',
   ).join('') + '</optgroup>',
 ).join('');
 let view = 'catalog';
@@ -44,15 +47,27 @@ function notify(message) {
   noticeTimer = setTimeout(() => { toast.hidden = true; }, 3200);
 }
 
-function displayFeatured(entry) {
+const sprite = name => '<img class="sprite" src="./dex-' + dex[name].id + '.png" alt="" width="96" height="96">';
+
+function showPreview(entry) {
   const photoUrl = photoUrls.get(entry.id);
-  const image = featuredLid.querySelector('img');
-  featuredLid.dataset.entry = entry.id;
+  const image = preview.querySelector('.preview-lid');
+  preview.dataset.entry = entry.id;
   image.src = photoUrl ?? lidImage(entry);
-  image.alt = photoUrl ? '내가 등록한 ' + entry.city + ' 맨홀 사진' : entry.pokemon + ' · ' + entry.city + ' 맨홀';
   image.classList.toggle('user-photo', Boolean(photoUrl));
-  $('#featured-number').textContent = entry.number;
-  $('#featured-city').textContent = entry.city;
+  preview.querySelector('.preview-sprites').innerHTML = entry.pokemon.split(' · ').map(sprite).join('');
+  $('#preview-number').textContent = entry.number;
+  $('#preview-city').textContent = entry.city;
+  $('#preview-pokemon').textContent = pokemonList(entry);
+  preview.setAttribute('aria-label', entry.city + ' 맨홀 열기, ' + pokemonList(entry));
+}
+
+function dexPage(name) {
+  const { no, types, height, weight, text } = dex[name];
+  return '<li>' + sprite(name) + '<div><h3><span>No.' + String(no).padStart(4, '0') + '</span> ' + escapeHtml(name) + '</h3>' +
+    '<p class="types">' + types.map(type => '<span class="type" data-type="' + type + '">' + type + '</span>').join('') + '</p>' +
+    '<p class="size">키 ' + height + 'm, 몸무게 ' + weight + 'kg</p></div>' +
+    (text ? '<p class="flavor">' + escapeHtml(text) + '</p>' : '') + '</li>';
 }
 
 function setRecord(record) {
@@ -61,7 +76,6 @@ function setRecord(record) {
   collection.set(record.id, record);
   const photoUrl = URL.createObjectURL(record.blob);
   photoUrls.set(record.id, photoUrl);
-  if (record.id === Number(featuredLid.dataset.entry)) displayFeatured(byId.get(record.id));
 }
 
 function updateProgress() {
@@ -84,25 +98,24 @@ function updateProgress() {
 
 function card(entry) {
   const saved = collection.has(entry.id);
-  const status = saved ? '수집 완료' : entry.planned ? '설치 예정' : '미수집';
-  const statusClass = saved ? ' complete' : entry.planned ? ' planned' : '';
-  const location = regionSelect.value === 'all' ? regionByKey.get(entry.region).name + ' · ' + entry.place : entry.place;
+  const location = regionSelect.value === 'all' ? regionByKey.get(entry.region).name + ' ' + entry.city : entry.city;
   const art = saved
     ? '<img class="user-photo" src="' + photoUrls.get(entry.id) + '" alt="" loading="lazy">'
     : '<img class="cover" src="' + lidImage(entry) + '" alt="" loading="lazy">';
-  return '<button class="card" type="button" data-entry="' + entry.id + '">' +
-    '<span class="card-art">' + art +
-    '<span class="card-id">' + entry.number + '</span><span class="card-status' + statusClass + '">' +
-    status + '</span></span>' +
-    '<span class="card-body"><span><strong>' + escapeHtml(entry.city) + '</strong><small class="card-place">' + escapeHtml(location) +
-    '</small><small>' + escapeHtml(entry.pokemon) + '</small></span>' + icon('arrow') + '</span></button>';
+  return '<button class="card' + (saved ? ' complete' : '') + '" type="button" data-entry="' + entry.id + '">' +
+    '<span class="card-id">' + entry.number + '</span><span class="card-art">' + art + '</span>' +
+    '<span class="card-body"><strong>' + escapeHtml(pokemonList(entry)) + '</strong><small>' + escapeHtml(location) + '</small></span>' +
+    (saved ? '<span class="ball" role="img" aria-label="수집 완료"></span>' : entry.planned ? '<span class="planned">설치 예정</span>' : '<span></span>') +
+    '</button>';
 }
 
 function renderCards() {
   const scope = entriesForRegion(regionSelect.value);
   const shown = filterEntries(scope, search.value, view === 'collection' ? 'saved' : filter, collection);
   const displayed = shown.slice(0, visibleLimit);
-  $('#result-count').textContent = (displayed.length < shown.length ? displayed.length + ' / ' : '') + shown.length + '개';
+  $('#result-count').textContent = shown.length + '개';
+  preview.hidden = !shown.length;
+  if (shown.length) showPreview(shown[0]);
   moreCards.hidden = displayed.length === shown.length;
   if (shown.length) {
     $('#cards').innerHTML = displayed.map(card).join('');
@@ -114,17 +127,16 @@ function renderCards() {
   }
   const noPhotos = !search.value.trim() && (view === 'collection' || filter === 'saved');
   const fullyCollected = !search.value.trim() && !noPhotos;
-  const title = noPhotos ? '아직 수집한 맨홀이 없어요' : fullyCollected ? '모든 맨홀을 수집했어요' : '검색 결과가 없어요';
-  const hint = noPhotos ? '첫 사진을 등록해 도감의 첫 칸을 채워 보세요.' : fullyCollected ? '내 컬렉션에서 사진을 다시 볼 수 있어요.' : '다른 도시나 포켓몬 이름으로 검색해 보세요.';
+  const title = noPhotos ? '아직 등록한 사진이 없어요' : fullyCollected ? '모든 맨홀을 수집했어요' : '검색 결과가 없어요';
+  const hint = noPhotos ? '맨홀을 찍어 등록하면 여기에 모여요.' : fullyCollected ? '내 사진에서 사진을 다시 볼 수 있어요.' : '다른 도시나 포켓몬 이름으로 검색해 보세요.';
   $('#cards').innerHTML = '<div class="empty">' + icon(noPhotos ? 'album' : 'search') + '<h3>' + title + '</h3><p>' + hint + '</p>' +
     (noPhotos ? '<button class="button button-primary" type="button" data-add>사진 등록</button>' :
-      fullyCollected ? '<button class="button button-outline" type="button" data-view="collection">내 컬렉션</button>' : '') + '</div>';
+      fullyCollected ? '<button class="button button-outline" type="button" data-view="collection">내 사진</button>' : '') + '</div>';
 }
 
 function updateScope() {
   const region = regionByKey.get(regionSelect.value);
-  $('#current-region').textContent = region?.name ?? '일본 전국';
-  $('#catalog-title').textContent = view === 'collection' ? '내 컬렉션' : (region?.name ?? '전국') + ' 도감';
+  $('#catalog-title').textContent = view === 'collection' ? '내 사진' : (region?.name ?? '전국') + ' 도감';
   visibleLimit = pageSize;
   updateProgress();
   renderCards();
@@ -133,12 +145,7 @@ function updateScope() {
 function setView(nextView) {
   if (view !== nextView) regionSelect.value = nextView === 'collection' ? 'all' : catalogRegion;
   view = nextView;
-  const isCatalog = view === 'catalog';
-  $('#hero').hidden = !isCatalog;
-  $('.filter-group').hidden = !isCatalog;
-  $('#catalog-description').textContent = isCatalog
-    ? '도도부현을 고르거나 전국에서 포켓몬을 찾아보세요.'
-    : '직접 찍어 등록한 맨홀 사진을 모아 볼 수 있어요.';
+  $('.filter-group').hidden = view !== 'catalog';
   for (const button of $('.navigation').querySelectorAll('[data-view]')) {
     if (button.dataset.view === view) button.setAttribute('aria-current', 'page');
     else button.removeAttribute('aria-current');
@@ -173,17 +180,17 @@ function showEntry(entry) {
   const record = collection.get(entry.id);
   const city = escapeHtml(entry.city);
   const region = regionByKey.get(entry.region);
-  showDialog('<div class="dialog-body">' + dialogHeading(city + ' 맨홀', entry.number + ' · ' + region.name) +
+  showDialog('<div class="dialog-body">' + dialogHeading(city + ' 맨홀', region.name + ' ' + entry.number) +
     (record ? '<img class="dialog-photo" src="' + photoUrls.get(entry.id) + '" alt="내가 등록한 ' + city + ' 맨홀 사진">'
       : '<img class="dialog-photo dialog-design" src="' + lidImage(entry) + '" alt="' + city + ' 맨홀 공식 디자인">') +
     '<dl class="detail-meta"><div><dt>설치 장소</dt><dd><strong>' + escapeHtml(entry.place) + '</strong><br>' +
     escapeHtml(entry.addressKo) + '<br><span class="address-ja" lang="ja">' + escapeHtml(entry.addressJa) + '</span></dd></div>' +
-    '<div><dt>등장 포켓몬</dt><dd>' + escapeHtml(entry.pokemon) + '</dd></div>' +
     (entry.visitNote ? '<div><dt>방문 안내</dt><dd>' + escapeHtml(entry.visitNote) +
       (entry.visitSource ? '<br><a class="visit-source" href="' + entry.visitSource + '" target="_blank" rel="noopener">현지 공지 보기</a>' : '') + '</dd></div>' : '') +
     (record ? '<div><dt>내 기록</dt><dd><time></time><p class="memo"></p></dd></div>' : '') + '</dl>' +
+    '<ul class="dex-pages">' + entry.pokemon.split(' · ').map(dexPage).join('') + '</ul>' +
     '<div class="dialog-actions"><a class="button button-outline" href="' + entry.map + '" target="_blank" rel="noopener">' + icon('pin') + ' 지도에서 찾기</a>' +
-    '<a class="button button-outline" href="' + entry.official + '" target="_blank" rel="noopener">공식 맨홀 보기 ' + icon('external') + '</a></div>' +
+    '<a class="button button-outline" href="' + entry.official + '" target="_blank" rel="noopener">공식 맨홀 보기</a></div>' +
     '<div class="dialog-actions"><button class="button button-primary" type="button" data-add="' + entry.id + '">' +
     icon('camera') + (record ? ' 사진 바꾸기' : ' 사진 등록') + '</button>' +
     (record ? '<a class="button button-outline" href="' + photoUrls.get(entry.id) + '" download="poke-route-' + entry.number + '.jpg">' + icon('download') + ' 사진 다운로드</a>' : '') + '</div></div>');
@@ -220,15 +227,15 @@ function showUpload(entry) {
     const existing = collection.get(Number(select.value));
     memo.value = existing?.memo ?? '';
     $('#capture-note').textContent = existing
-      ? '저장하면 이 맨홀의 기존 사진과 메모가 바뀝니다.'
-      : '사진은 이 기기의 브라우저에 저장됩니다.';
+      ? '저장하면 이 맨홀의 기존 사진과 메모가 바뀌어요.'
+      : '사진은 이 기기의 브라우저에 저장돼요.';
   }
 
   function updateCaptureEntries(selectedId) {
     const available = entriesForRegion(captureRegion.value);
     const prompt = !captureRegion.value ? '지역을 먼저 선택하세요' : available.length ? '맨홀을 선택하세요' : '등록된 맨홀이 없어요';
     select.innerHTML = '<option value="">' + prompt + '</option>' + available.map(item =>
-      '<option value="' + item.id + '">' + item.number + ' · ' + escapeHtml(item.city + ' · ' + item.pokemon) + '</option>',
+      '<option value="' + item.id + '">' + item.number + ' ' + escapeHtml(item.city + ', ' + pokemonList(item)) + '</option>',
     ).join('');
     if (selectedId) select.value = selectedId;
     updateNote();
@@ -293,7 +300,7 @@ function showUpload(entry) {
     updateProgress();
     renderCards();
     showEntry(target);
-    notify(target.city + ' 맨홀을 도감에 등록했어요!');
+    notify(target.city + ' 맨홀을 도감에 등록했어요.');
   });
 }
 
@@ -301,14 +308,8 @@ document.addEventListener('click', event => {
   const button = event.target.closest('button');
   if (!button) return;
   if (button.hasAttribute('data-view')) setView(button.dataset.view);
-  if (button.hasAttribute('data-entry')) showEntry(byId.get(Number(button.dataset.entry)));
-  if (button.hasAttribute('data-browse')) {
-    const current = entries.findIndex(entry => entry.id === Number(featuredLid.dataset.entry));
-    const step = button.dataset.browse === 'previous' ? -1 : 1;
-    const entry = entries[(current + step + entries.length) % entries.length];
-    displayFeatured(entry);
-    $('#featured-announcement').textContent = entry.number + ' ' + entry.city + ' 맨홀';
-  }
+  if (button.classList.contains('card')) showEntry(byId.get(Number(button.dataset.entry)));
+  if (button.id === 'preview') showEntry(byId.get(Number(button.dataset.entry)));
   if (button.hasAttribute('data-add')) showUpload(byId.get(Number(button.dataset.add)));
   if (button.hasAttribute('data-picker')) document.getElementById(button.dataset.picker).click();
   if (button.hasAttribute('data-close') && !saving) dialog.close();
@@ -328,6 +329,14 @@ dialog.addEventListener('close', () => {
   if (opener?.isConnected) opener.focus();
   else if (opener?.dataset.entry) $('button[data-entry="' + opener.dataset.entry + '"]')?.focus();
 });
+for (const type of ['pointerover', 'focusin']) {
+  $('#cards').addEventListener(type, event => {
+    // A touch that resizes the preview would shift the rows under the finger.
+    if (event.pointerType === 'touch') return;
+    const row = event.target.closest('.card');
+    if (row && row.dataset.entry !== preview.dataset.entry) showPreview(byId.get(Number(row.dataset.entry)));
+  });
+}
 search.addEventListener('input', () => {
   visibleLimit = pageSize;
   renderCards();
