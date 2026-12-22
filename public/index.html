@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#c42f3c">
   <meta name="description" content="일본 전국 포켓몬 맨홀 496개의 위치를 찾고 사진을 기록하는 비공식 팬 도감.">
-  <title>로토무 도감</title>
+  <title>로토무 맨홀 도감</title>
   <script src="./boot.js"></script>
   <link rel="stylesheet" href="./styles.css">
   <link rel="manifest" href="./app.webmanifest">
@@ -30,15 +30,19 @@
   <div id="boot" aria-hidden="true">
     <div class="boot-half boot-top"></div>
     <div class="boot-half boot-bottom"></div>
-    <div class="boot-screen">
-      <span class="boot-bolt"></span><span class="boot-bolt"></span>
-      <img class="sprite" src="./dex-479.png" alt="" width="192" height="192">
+    <div class="boot-device">
+      <div class="boot-lights"><i></i><i></i><i></i></div>
+      <div class="boot-screen">
+        <img src="./rotom-dex.png" alt="" width="600" height="600">
+        <span class="boot-bolt"></span><span class="boot-bolt"></span>
+      </div>
+      <p class="boot-talk"><strong>로토무 맨홀 도감</strong><span>안녕! 맨홀 도감을 켤게로토!</span></p>
+      <p class="boot-hint">화면을 누르면 바로 시작해요</p>
     </div>
-    <p>로토무 도감</p>
   </div>
 
   <header class="topbar">
-    <h1><a href="./"><img class="sprite" src="./dex-479.png" alt="" width="48" height="48">로토무 도감</a></h1>
+    <h1><a href="./"><img src="./icon.png" alt="" width="36" height="36">로토무 맨홀 도감</a></h1>
     <p class="tally">발견 <strong id="saved-count">0</strong> / <span id="total-count">496</span> <span id="percent">0%</span></p>
     <button type="button" class="button add" data-add><svg aria-hidden="true"><use href="#i-camera"/></svg>사진 등록</button>
     <div id="progress-bar" class="progress-bar" role="progressbar" aria-label="전국 수집 진행도" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span></span></div>

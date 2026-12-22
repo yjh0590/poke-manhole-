@@ -143,7 +143,8 @@ function notify(message) {
   noticeTimer = setTimeout(() => { toast.hidden = true; }, 3200);
 }
 
-const sprite = name => '<img class="sprite" src="./dex-' + dex[name].id + '.png" alt="" width="96" height="96">';
+// Each Pokémon stands on a card tinted by its first type.
+const sprite = name => '<span class="mon" data-type="' + dex[name].types[0] + '"><img class="sprite" src="./dex-' + dex[name].id + '.png" alt="" width="96" height="96"></span>';
 
 function showPreview(entry) {
   const photoUrl = photoUrls.get(entry.id);

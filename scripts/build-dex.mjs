@@ -91,8 +91,7 @@ for (const name of new Set(entries.flatMap(entry => entry.pokemon.split(' · '))
 }
 if (missing.length) throw new Error('Unmatched names: ' + missing.join(', '));
 
-// 479 is Rotom, the app's own mascot.
-const ids = [...new Set([479, ...Object.values(dex).map(item => item.id)])];
+const ids = [...new Set(Object.values(dex).map(item => item.id))];
 for (let i = 0; i < ids.length; i += 20) {
   await Promise.all(ids.slice(i, i + 20).map(async id =>
     writeFile(new URL('../public/dex-' + id + '.png', import.meta.url), await download('sprites/master/sprites/pokemon/' + id + '.png'))));
