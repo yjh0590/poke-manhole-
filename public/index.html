@@ -110,6 +110,13 @@
       </div>
       <div id="route" hidden></div>
       <div id="collection-tools" hidden>
+        <section id="colour-map" aria-labelledby="colour-title">
+          <h3 id="colour-title"></h3>
+          <svg role="group" aria-label="현별 수집 지도"></svg>
+          <ul class="colour-legend"><li data-level="none">맨홀 없음</li><li data-level="empty">아직</li><li data-level="started">수집 중</li><li data-level="half">절반 이상</li><li data-level="done">완주</li></ul>
+          <p id="colour-pick" role="status">현을 누르면 모은 수가 보여요.</p>
+          <button type="button" class="button" id="colour-open" hidden>도감에서 보기</button>
+        </section>
         <p>사진은 이 기기에만 있어요. 가끔 백업 파일을 저장해 두세요.</p>
         <div class="dialog-actions">
           <button type="button" class="button button-primary" id="export-backup"><svg aria-hidden="true"><use href="#i-download"/></svg>백업 저장</button>

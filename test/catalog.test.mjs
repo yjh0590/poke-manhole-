@@ -127,3 +127,10 @@ test('badges skip empty prefectures and planned lids; routes and visits respect 
   assert.match(checkVisit(lid, { latitude: latitude + 0.01, longitude, accuracy: 20 }), /떨어져/);
   assert.match(checkVisit(lid, { latitude, longitude, accuracy: 900 }), /정확하지/);
 });
+
+test('the coloured map has an outline for every prefecture', async () => {
+  const { paths } = await import('../public/japan-map.js');
+  const { regions } = await import('../public/catalog.js');
+  assert.deepEqual(Object.keys(paths), regions.map(region => region.key));
+  assert.ok(Object.values(paths).every(d => d.startsWith('M') && d.endsWith('Z')));
+});

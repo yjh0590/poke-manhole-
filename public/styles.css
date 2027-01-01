@@ -292,3 +292,21 @@ body::after { content: ''; position: fixed; z-index: 4; inset: 0 var(--frame) va
   #to-top { bottom: calc(76px + env(safe-area-inset-bottom)); }
 }
 @media (min-width: 761px) { :root { --frame: 14px; } }
+
+/* Prefectures fill in as lids are collected. */
+#colour-map { display: grid; gap: 8px; margin-bottom: 16px; padding: 10px; background: white; border: 3px solid var(--line); border-radius: 12px; }
+#colour-map h3 { margin: 0; font-size: 16px; }
+#colour-map svg { width: 100%; height: auto; max-height: 70vh; background: #bfe0f5; border-radius: 8px; }
+#colour-map path { stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke; cursor: pointer; }
+#colour-map .inset { fill: none; stroke-dasharray: 4 3; cursor: default; }
+#colour-map path.picked, #colour-map path[data-key]:focus-visible { stroke: #10698f; stroke-width: 2; outline: none; }
+.colour-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; padding: 0; list-style: none; font-size: 12px; }
+.colour-legend li { display: flex; align-items: center; gap: 4px; }
+.colour-legend li::before { content: ''; width: 14px; height: 14px; border: 1px solid var(--line); border-radius: 3px; background: var(--fill); }
+#colour-map [data-level="none"] { --fill: #b9c0ba; }
+#colour-map [data-level="empty"] { --fill: #ffffff; }
+#colour-map [data-level="started"] { --fill: #ffe58a; }
+#colour-map [data-level="half"] { --fill: #ffb01f; }
+#colour-map [data-level="done"] { --fill: #ee4c30; }
+#colour-map path[data-key] { fill: var(--fill); }
+#colour-pick { margin: 0; font-weight: 700; }

@@ -3,6 +3,7 @@ import { dex } from './dex-data.js';
 import { preparePhoto, readPhotos, writePhoto } from './storage.js';
 import { pack, shareOrSave, unpack } from './backup.js';
 import { makeCard } from './card.js';
+import { paths, viewBox } from './japan-map.js';
 import { badges, checkVisit, routeLinks } from './trip.js';
 
 const $ = selector => document.querySelector(selector);
@@ -64,8 +65,56 @@ function storeWish() {
 const day = time => new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium' }).format(time);
 const wishLabel = id => icon('star') + (wish.has(id) ? ' 가고 싶은 곳에 담김' : ' 가고 싶은 곳에 담기');
 
+// The prefecture picked on the coloured map.
+let picked = '';
+const colourMap = $('#colour-map svg');
+colourMap.setAttribute('viewBox', viewBox);
+// An SVG with only a viewBox collapses inside a grid, so it gets its shape here.
+colourMap.style.aspectRatio = viewBox.split(' ').slice(2).join(' / ');
+// Okinawa sits in a box, away from its real place.
+colourMap.innerHTML = '<path class="inset" d="M2 2H118V92H2Z"/>' + Object.entries(paths)
+  .map(([key, d]) => '<path data-key="' + key + '" role="button" tabindex="0" d="' + d + '"/>').join('');
+
+function renderColourMap(all) {
+  const byKey = new Map(all.map(badge => [badge.key, badge]));
+  const text = key => {
+    const badge = byKey.get(key);
+    return regionByKey.get(key).name + (badge ? ' ' + badge.found + '/' + badge.total + (badge.done ? ', 완주' : '') : ', 맨홀 없음');
+  };
+  for (const path of colourMap.querySelectorAll('[data-key]')) {
+    const badge = byKey.get(path.dataset.key);
+    path.dataset.level = !badge ? 'none' : badge.done ? 'done' : !badge.found ? 'empty' : badge.found * 2 >= badge.total ? 'half' : 'started';
+    path.setAttribute('aria-label', text(path.dataset.key));
+    path.classList.toggle('picked', path.dataset.key === picked);
+  }
+  $('#colour-title').textContent = '색칠 지도 ' + all.filter(badge => badge.found).length + '/' + all.length + '현';
+  $('#colour-pick').textContent = picked ? text(picked) : '현을 누르면 모은 수가 보여요.';
+  $('#colour-open').hidden = !byKey.has(picked);
+}
+
+function pick(event) {
+  const key = event.target.dataset.key;
+  if (!key || (event.type === 'keydown' && event.key !== 'Enter' && event.key !== ' ')) return;
+  event.preventDefault();
+  picked = key;
+  renderColourMap(badges(collection));
+}
+colourMap.addEventListener('click', pick);
+colourMap.addEventListener('keydown', pick);
+$('#colour-open').addEventListener('click', () => {
+  catalogRegion = picked;
+  filter = 'all';
+  visibleLimit = pageSize;
+  for (const tab of $('.filter-group').children) tab.setAttribute('aria-pressed', String(tab.dataset.filter === 'all'));
+  go('catalog');
+  regionSelect.value = picked;
+  updateScope();
+  window.scrollTo({ top: 0 });
+});
+
 function renderBadges() {
   const all = badges(collection);
+  renderColourMap(all);
   const done = all.filter(badge => badge.done).length;
   all.sort((a, b) => Number(b.done) - Number(a.done) || b.found / b.total - a.found / a.total);
   $('#badges summary').textContent = '지역 완주 배지 ' + done + '/' + all.length;

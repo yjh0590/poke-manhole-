@@ -4,6 +4,8 @@
 
 지도 화면 위의 검색창에 지역, 포켓몬, 번호를 입력하면 해당 맨홀만 지도와 목록에 남습니다.
 
+내 사진 화면의 색칠 지도는 맨홀을 모은 현을 색으로 채웁니다. 현 경계는 [Natural Earth](https://www.naturalearthdata.com/)(퍼블릭 도메인) 데이터를 `scripts/build-japan.mjs`로 변환했습니다. 먼 섬은 생략하고 오키나와는 왼쪽 위 상자에 옮겨 그렸습니다.
+
 ## 실행
 
 Node.js 22 이상에서 `npm start`를 실행한 뒤 [localhost:4173](http://localhost:4173)을 엽니다. 별도 설치와 API 키 없이 실행됩니다. `npm test`로 도감 데이터와 검색·수집 필터를 확인할 수 있습니다.
